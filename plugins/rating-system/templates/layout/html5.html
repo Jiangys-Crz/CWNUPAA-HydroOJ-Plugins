@@ -39,14 +39,14 @@
       #panel { display: flex; flex-direction: column; }
     {% endif %}
   </style>
-  <script type="text/javascript" src="/rating-system.js?v=1.6.26"></script>
+  <script type="text/javascript" src="/rating-system.js?v=1.6.28-domjudge-1"></script>
   {% if process.env.DEV %}
     <script src="/default.theme.js?version={{ global.Hydro.version['ui-default'] }}"></script>
     <link rel="stylesheet" media="all" href="/theme-{{ global.Hydro.version['ui-default'] }}.css">
   {% else %}
     <link rel="stylesheet" media="all" href="{{ UiContext.cdn_prefix }}theme-{{ global.Hydro.version['ui-default'] }}.css">
   {% endif %}
-  <link rel="stylesheet" media="all" href="/rating-system.css?v=1.6.26">
+  <link rel="stylesheet" media="all" href="/rating-system.css?v=1.6.28-domjudge-1">
   {% if not isIE(handler.request.headers['user-agent']) and not handler.session.legacy %}
     <script>
       var _htmlNode = document.documentElement;

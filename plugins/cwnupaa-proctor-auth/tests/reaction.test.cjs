@@ -3,7 +3,7 @@ const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
-const ts = require('../../../apps/web/node_modules/typescript');
+const ts = require('typescript');
 
 // Compile the actual plugin handlers with model doubles: no Hydro installation,
 // MongoDB connection, user enrollment or contest mutation is needed.

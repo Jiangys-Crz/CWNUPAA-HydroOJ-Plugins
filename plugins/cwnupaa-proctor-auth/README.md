@@ -18,4 +18,15 @@
 - `POST /api/proctor/reaction-contest/:tid` 按游标读取原生提交的轻量事件。
 - `POST /api/proctor/board-contest/:tid` 为监考平台尚在使用的外榜推送读取比赛题目和指定选手的记录。
 
-服务调用在 `x-proctor-api-key` 请求头中发送 API-Key。域内接口在路径前加 `/d/域ID`。CCS EventFeed 由独立的 `hydro-ccs-api` 插件提供。 [独立 CCS 接入](../../docs/hydro-ccs.md)
+服务调用在 `x-proctor-api-key` 请求头中发送 API-Key。域内接口在路径前加 `/d/域ID`。CCS EventFeed 由独立的 `hydro-ccs-api` 插件提供。 [独立 CCS 接入](../hydro-ccs-api/README.md)
+
+## 本地测试
+
+使用 Node.js 22 或更新版本，在插件目录运行以下命令。
+
+```sh
+npm install --no-package-lock
+npm test
+```
+
+测试使用模拟的 Hydro 模型和 HydroOJ 5.1.0 的设置注册器，无需启动 HydroOJ 或连接 MongoDB。也可通过 `HYDRO_SOURCE_ROOT` 或 `HYDRO_PACKAGE_ROOT` 指定已安装依赖的 Hydro 源码目录或 HydroOJ 包目录。

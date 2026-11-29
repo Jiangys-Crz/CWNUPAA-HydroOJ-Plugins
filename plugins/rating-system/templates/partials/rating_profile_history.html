@@ -1,0 +1,35 @@
+<section class="section rating-history" aria-labelledby="rating-history-heading"
+         data-rating-tiers="{{ profileRatingTiers|json|escape }}" data-time-zone="{{ handler.user.timeZone or 'Asia/Shanghai' }}">
+  <div class="section__header rating-history__header">
+    <h2 class="section__title" id="rating-history-heading">Rating 走势</h2>
+    {% if profileRatingHistory.length %}<span class="rating-history__count">{{ profileRatingHistory.length }} 场计分比赛</span>{% endif %}
+  </div>
+  {% if profileRatingHistory.length %}
+    <div class="section__body rating-history__body">
+      <div class="rating-history__plot" hidden tabindex="0" role="group" aria-label="Rating 走势图，使用左右方向键逐场查看，按退出键关闭提示"></div>
+      <span class="rating-history__reader" role="status" aria-live="polite"></span>
+      <details class="rating-history__details">
+        <summary>比赛明细</summary>
+        <div class="rating-history__scroll">
+          <table class="data-table">
+            <thead><tr><th scope="col">比赛</th><th scope="col">结束时间</th><th scope="col">计分排名</th><th scope="col">赛前</th><th scope="col">赛后</th><th scope="col">变化</th></tr></thead>
+            <tbody>
+            {% for point in profileRatingHistory %}
+              {% set delta = point.after - point.before %}
+              <tr data-time="{{ point.time }}" data-before="{{ point.before }}" data-after="{{ point.after }}">
+                <th scope="row">{{ point.title }}</th>
+                <td>{{ datetimeSpan(point.time, false, 'YYYY-MM-DD HH:mm')|safe }}</td>
+                <td>{% if point.rank %}第 {{ point.rank }} 名{% if point.participants %} / {{ point.participants }} 人{% endif %}{% else %}—{% endif %}</td>
+                <td>{{ point.before }}</td><td>{{ point.after }}</td>
+                <td class="rating-history__change--{{ 'up' if delta > 0 else ('down' if delta < 0 else 'even') }}">{{ '+' if delta > 0 else '' }}{{ delta }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  {% else %}
+    <div class="section__body rating-history__empty">暂无可展示的计分比赛记录。</div>
+  {% endif %}
+</section>

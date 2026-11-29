@@ -7,7 +7,7 @@
     <div class="section">
       <div class="section__body">
         <blockquote class="note">
-          <p>本场比赛的 Rating 已结算，现在只允许修改比赛说明；标题、赛制、时间、题目、权限、Rating 设置和比赛管理员等其他信息均已冻结。</p>
+          <p>本场比赛的 Rating 已结算。可在本页保存比赛说明{% if global.Hydro.version['hydro-domjudge-ui'] %}，或在 DOMjudge UI 区域单独保存学校校徽和奖牌设置{% endif %}。要调整各题的气球颜色，请前往<a href="{{ url('contest_balloon', tid=tdoc.docId) }}">{{ _('Balloon Status') }}</a>。</p>
         </blockquote>
       </div>
     </div>
@@ -246,7 +246,7 @@
             <div class="columns">
               {% if page_name == 'contest_edit' %}
                 <button name="operation" value="update" type="submit" class="rounded primary button">
-                  {{ _('Update') }}
+                  {{ '保存比赛说明' if ratingSettled else _('Update') }}
                 </button>
                 {% if not ratingSettled %}
                   <button name="operation" value="update" type="submit" formaction="{{ url('contest_create') }}" class="rounded button">

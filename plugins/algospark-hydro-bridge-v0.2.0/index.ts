@@ -1,10 +1,11 @@
 import { timingSafeEqual } from 'node:crypto';
 import {
-    Context, db, DomainModel, Handler, PERM, ProblemModel, RecordModel,
+    Context, db, DomainModel, Handler, PERM, PRIV, ProblemModel, RecordModel,
     SettingModel, STATUS_SHORT_TEXTS, SystemModel, UserModel,
 } from 'hydrooj';
+import { lookupEmailAccount } from './email-account.cjs';
 
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 const coll = db.collection('algospark.bridge.submission');
 
 type BridgeConfig = {
@@ -83,9 +84,24 @@ class HealthHandler extends Handler {
             ok: true,
             plugin: '@algospark/hydro-bridge',
             version: VERSION,
+            emailBinding: true,
             enabled: current.enabled,
             configured: Boolean(current.siteUrl && current.secret),
         });
+    }
+}
+
+class EmailAccountHandler extends Handler {
+    async post() {
+        if (!verifyServiceRequest(this)) return;
+        const domainId = String(this.args.domainId || 'system');
+        const result = await lookupEmailAccount({
+            email: (this.request.body as any)?.email,
+            users: db.collection('user'),
+            getUser: (uid: number) => UserModel.getById(domainId, uid),
+            canUse: (user: any) => user.hasPriv(PRIV.PRIV_USER_PROFILE) && user.hasPerm(PERM.PERM_SUBMIT_PROBLEM),
+        });
+        setJson(this, result.status, result.body);
     }
 }
 
@@ -271,6 +287,7 @@ export async function apply(ctx: Context) {
         SettingModel.Setting('setting_algospark', 'algospark.secret', '', 'password', 'AlgoSpark 共享密钥', '必须与网站 HYDRO_WEBHOOK_SECRET 完全一致', SettingModel.FLAG_SECRET),
     ));
     ctx.Route('algospark_health', '/algospark/health', HealthHandler);
+    ctx.Route('algospark_email_account', '/algospark/account-by-email', EmailAccountHandler);
     ctx.Route('algospark_problem', '/algospark/problem', ProblemInfoHandler);
     ctx.Route('algospark_submit', '/algospark/submit', SubmitHandler);
     ctx.Route('algospark_link', '/algospark/link', LinkHandler);

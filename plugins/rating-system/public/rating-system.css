@@ -772,7 +772,7 @@
   margin-top: .35rem;
 }
 
-.rating-settled-edit-form [name^='form_item_']:not([name='form_item_content']) {
+.rating-settled-edit-form [name^='form_item_']:not([name='form_item_content']):not(#domjudge-options *) {
   pointer-events: none;
 }
 

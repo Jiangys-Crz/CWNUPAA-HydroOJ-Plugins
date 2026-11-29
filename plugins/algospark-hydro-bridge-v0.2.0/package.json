@@ -1,6 +1,6 @@
 {
   "name": "@algospark/hydro-bridge",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "AlgoSpark submission and result bridge for Hydro OJ",
   "main": "index.ts",
   "license": "MIT",

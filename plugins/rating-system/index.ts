@@ -1,13 +1,15 @@
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import {
     ConnectionHandler, ContestModel, ContestNotAttendedError, ContestNotEndedError, ContestNotLiveError, ContestScoreboardHiddenError, Context, db, DocumentModel,
     DomainModel, Handler, InvalidTokenError, MessageModel, ObjectId, PERM, PRIV, ProblemModel, RecordModel,
     ScheduleModel, Schema, STATUS, SystemModel, Types, UserModel, ValidationError } from 'hydrooj';
 import {
     calculate, displayRating, INITIAL_INTERNAL_RATING,
-    initialState, RatedInput, RATING_VERSION,
+    initialState, RatedInput, RATING_TIERS, RATING_VERSION,
     RatingState } from './lib/rating';
 import { buildContestBoard } from './lib/contest-board';
+import { getProfileRatingHistory } from './lib/profile-history';
 import { prepareRecordConnection, prepareRecordSearch } from './lib/record-search';
 import { installProblemRatingService } from './lib/problem-rating-service';
 import { BotApiConfig, installBotApi } from './lib/bot-api';
@@ -30,9 +32,10 @@ const settlements = (db as any).collection('rating.settlement');
 const locks = (db as any).collection('rating.lock');
 // A normal settlement and each explicit recalculation have their own notification claims.
 const ratingNotifications = (db as any).collection('rating.notification');
-// After settlement, users may only edit the contest description. `unlocked` is a runtime scoreboard
-// state changed by Hydro's dedicated unlock action rather than contest configuration.
-const SETTLED_MUTABLE_FIELDS = new Set(['content', 'unlocked']);
+// Hydro also updates the scoreboard state through its dedicated unlock action.
+const SETTLED_MUTABLE_FIELDS = new Set(['content', 'balloon', 'unlocked']);
+const DOMJUDGE_DISPLAY_FIELDS = new Set(['showSchools', 'logoTemplate', 'medalMode', 'medals', 'medalPercentages']);
+const SETTLED_EDIT_ERROR = '本场 Rating 已结算，可修改比赛说明、DOMjudge UI 显示设置和气球颜色。';
 // beginAt/endAt survive an edit round-trip through a float hour duration, so compare them loosely.
 const SETTLED_TIME_FIELDS = new Set(['beginAt', 'endAt', 'start_time', 'end_time']);
 const RATING_NOTIFICATION_QUEUED = 'queued';
@@ -124,30 +127,12 @@ export interface RatingVisual {
 export function ratingVisual(source: any): RatingVisual {
     const state = getRatingState(source);
     const rating = state.rating;
-    let ratingLevel = 'Unrated';
-    let ratingColor = '#000000';
-    let ratingBold = false;
+    const tier = state.ratedCount > 0 ? RATING_TIERS.findLast((item) => rating >= item.min) : undefined;
+    const ratingLevel = tier?.level ?? 'Unrated';
+    const ratingColor = tier?.color ?? '#000000';
+    const ratingBold = !!tier;
     const ratingStatus = state.ratedCount === 0 ? 'Unrated'
         : state.ratedCount < 6 ? `Rating in progress ${state.ratedCount}/6` : 'Rated';
-    if (state.ratedCount > 0) {
-        ratingBold = true;
-        if (rating < 1200) [ratingLevel, ratingColor] = ['Novice', '#808080'];
-        else if (rating < 1400) [ratingLevel, ratingColor] = ['Trainee', '#008000'];
-        else if (rating < 1600) [ratingLevel, ratingColor] = ['Practitioner', '#03a89e'];
-        else if (rating < 1900) [ratingLevel, ratingColor] = ['Skilled', '#0000ff'];
-        else if (rating < 2100) [ratingLevel, ratingColor] = ['Proficient', '#aa00aa'];
-        else if (rating < 2300) [ratingLevel, ratingColor] = ['Elite', '#ff8c00'];
-        else if (rating < 2400) [ratingLevel, ratingColor] = ['Core Elite', '#ff8c00'];
-        else if (rating < 2600) [ratingLevel, ratingColor] = ['Apex', '#ff0000'];
-        else if (rating < 3000) [ratingLevel, ratingColor] = ['Veteran', '#ff0000'];
-        else if (rating < 4000) {
-            ratingLevel = 'Legend';
-            ratingColor = '#ff0000';
-        } else {
-            ratingLevel = 'Supreme';
-            ratingColor = '#000000';
-        }
-    }
     const [ratingFirst, ratingRest] = graphemes(String(source?.uname || source?.displayName || ''));
     const [ratingDisplayFirst, ratingDisplayRest] = graphemes(String(source?.displayName || source?.uname || ''));
     const [ratingLevelFirst, ratingLevelRest] = graphemes(ratingLevel);
@@ -469,6 +454,15 @@ function orderBefore(a: [number, string], b: [number, string]): boolean {
     return a[1] < b[1];
 }
 
+function isSettledFieldEditable(key: string, next: any, current: any): boolean {
+    if (key !== 'domjudgeUi') return SETTLED_MUTABLE_FIELDS.has(key);
+    if (!next || typeof next !== 'object' || Array.isArray(next)) return false;
+    // The UI saves this object as a whole. Preserve league eligibility and any unknown options.
+    const fields = new Set([...Object.keys(current ?? {}), ...Object.keys(next)]);
+    return [...fields].every((field) => DOMJUDGE_DISPLAY_FIELDS.has(field)
+        || isDeepStrictEqual(next[field], current?.[field]));
+}
+
 function sameSettledValue(key: string, next: any, current: any): boolean {
     if (SETTLED_TIME_FIELDS.has(key)) {
         const nextTime = new Date(next).getTime();
@@ -519,7 +513,7 @@ async function updateSettledContestDescription(h: Handler) {
     else h.checkPerm(PERM.PERM_EDIT_CONTEST);
     const raw: any = { ...(h.args || {}), ...(h.request?.body || {}) };
     if (raw.operation !== 'update') {
-        throw new ValidationError('operation', null, 'Rating 已结算的比赛只允许修改比赛说明');
+        throw new ValidationError('operation', null, SETTLED_EDIT_ERROR);
     }
     if (typeof raw.content !== 'string') throw new ValidationError('content');
     const content = Types.Content[0](raw.content);
@@ -533,7 +527,7 @@ async function updateSettledContestDescription(h: Handler) {
 async function rejectSettledContestManagementMutation(h: Handler) {
     const tdoc: any = (h as any).tdoc || await handlerContest(h);
     if (tdoc && await contestRatingSettled(tdoc)) {
-        throw new ValidationError('operation', null, 'Rating 已结算的比赛只允许修改比赛说明');
+        throw new ValidationError('operation', null, SETTLED_EDIT_ERROR);
     }
 }
 
@@ -1456,13 +1450,12 @@ function patchContestConfig(ctx: Context) {
         });
     });
     ctx.on('contest/before-edit', async (tdoc: any, set: any) => {
-        // A settled contest only accepts description edits. Unchanged values from legacy/full edit
-        // forms are removed, while any attempted configuration change uses Hydro's native error page.
+        // Full edit forms may also send unchanged fields from the settled contest.
         if (await contestRatingSettled(tdoc)) {
             for (const key of Object.keys(set)) {
-                if (SETTLED_MUTABLE_FIELDS.has(key)) continue;
+                if (isSettledFieldEditable(key, set[key], tdoc[key])) continue;
                 if (!sameSettledValue(key, set[key], tdoc[key])) {
-                    throw new ValidationError(key, null, 'Rating 已结算的比赛只允许修改比赛说明');
+                    throw new ValidationError(key, null, SETTLED_EDIT_ERROR);
                 }
                 delete set[key];
             }
@@ -1721,6 +1714,7 @@ export async function apply(ctx: Context, config: BotApiConfig = {}) {
             settlements,
             { key: { domainId: 1, contestId: 1, recordType: 1, uid: 1, active: 1 }, name: 'rating_settlement_lookup' },
             { key: { domainId: 1, active: 1 }, name: 'rating_settlement_active' },
+            { key: { domainId: 1, uid: 1 }, name: 'rating_profile_history', partialFilterExpression: { recordType: 'user', active: true } },
             // Looking up the contests that already have a settlement.
             { key: { domainId: 1, recordType: 1, active: 1, reason: 1 }, name: 'rating_settlement_settled' },
         );
@@ -1769,6 +1763,10 @@ export async function apply(ctx: Context, config: BotApiConfig = {}) {
         await patchRankingResponse(h, body);
         if (body?.template === 'main.html' || h.response.template === 'main.html') await replaceHomeRanking(h, body);
         if (h.response.template === 'home_messages.html') await decorateMessageBody(h, body);
+        if (h.response.template === 'user_detail.html' && body?.udoc) {
+            body.profileRatingHistory = await getProfileRatingHistory(h, body.udoc._id, settlements);
+            body.profileRatingTiers = RATING_TIERS;
+        }
         await exposeRatingParticipation(h, body);
         await exposeContestBoard(h, body);
         if (h.response.template === 'record_main.html' && body?.tdoc && body.tdoc.rule !== 'homework'

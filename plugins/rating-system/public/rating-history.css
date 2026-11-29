@@ -1,0 +1,43 @@
+.rating-history {
+  --rh-ink: #424c58;
+  --rh-muted: #626e79;
+  --rh-grid: rgba(64, 79, 94, .19);
+  --rh-surface: #fff;
+  --rh-up: #16734b;
+  --rh-down: #b02e3d;
+  font-variant-numeric: tabular-nums;
+}
+[data-mantine-color-scheme="dark"] .rating-history {
+  --rh-ink: #e2e8f0;
+  --rh-muted: #b0bbc7;
+  --rh-grid: rgba(176, 194, 210, .23);
+  --rh-surface: #202731;
+  --rh-up: #6adbab;
+  --rh-down: #ff9b9b;
+}
+.rating-history .rating-history__header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.rating-history__count, .rating-history__empty, .rating-history__details summary { color: var(--rh-muted); }
+.rating-history__count, .rating-history__details summary { font-size: 13px; }
+.rating-history .rating-history__body { padding-top: 0; }
+.rating-history__plot { position: relative; width: 100%; height: 248px; }
+.rating-history__plot[hidden] { display: none; }
+.rating-history__plot:focus-visible { outline: 2px solid #5786af; outline-offset: -2px; }
+.rating-history__reader { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rating-history__details { margin-top: 8px; }
+.rating-history__details summary { width: fit-content; cursor: pointer; min-height: 24px; line-height: 24px; }
+.rating-history__scroll { overflow-x: auto; margin-top: 8px; }
+.rating-history__details table { width: 100%; white-space: nowrap; font-size: 13px; }
+.rating-history__details tbody th { text-align: left; font-weight: 500; white-space: normal; min-width: 8em; }
+.rating-history__change--up { color: var(--rh-up); }
+.rating-history__change--down { color: var(--rh-down); }
+.rating-history__change--even { color: var(--rh-muted); }
+.rating-history-tip { box-sizing: border-box; max-width: 310px; max-height: 190px; overflow: auto; padding: 10px 13px; font-family: inherit; font-size: 13px; line-height: 1.5; color: var(--rh-ink); }
+.rating-history-tip__title { display: block; font-size: 14px; font-weight: 650; line-height: 1.45; color: var(--rh-ink); overflow-wrap: anywhere; }
+.rating-history-tip dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 16px; margin: 7px 0 0; font-size: 12px; line-height: 1.5; }
+.rating-history-tip dl + strong { margin-top: 9px; border-top: 1px solid var(--rh-grid); padding-top: 8px; }
+.rating-history-tip dt { margin: 0; color: var(--rh-muted); }
+.rating-history-tip dd { margin: 0; text-align: right; }
+@media (max-width: 600px) {
+  .rating-history__plot { height: 214px; }
+  .rating-history-tip { max-width: 248px; }
+}

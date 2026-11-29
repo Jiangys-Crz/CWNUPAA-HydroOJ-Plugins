@@ -1,0 +1,2 @@
+c1b3b2b9acc11f2b86b73e411da4f540c696f196a5657c554fb810cf9a4611d2  hydro-league-agent-0.1.2.tgz
+88028e73e4eba452beb632f2abddf3cc5165b8d7b4888c438c5ba39f2055813e  install-beta9.sh

@@ -4,6 +4,27 @@ export const INITIAL_RATING = 0;
 export const INITIAL_RATED_COUNT = 0;
 export const NEWBIE_BONUSES = [500, 350, 250, 150, 100, 50];
 
+export const RATING_TIERS = [
+    { min: 0, level: 'Novice', color: '#808080' },
+    { min: 1200, level: 'Trainee', color: '#008000' },
+    { min: 1400, level: 'Practitioner', color: '#03a89e' },
+    { min: 1600, level: 'Skilled', color: '#0000ff' },
+    { min: 1900, level: 'Proficient', color: '#aa00aa' },
+    { min: 2100, level: 'Elite', color: '#ff8c00' },
+    { min: 2300, level: 'Core Elite', color: '#ff8c00' },
+    { min: 2400, level: 'Apex', color: '#ff0000' },
+    { min: 2600, level: 'Veteran', color: '#ff0000' },
+    { min: 3000, level: 'Legend', color: '#ff0000' },
+    { min: 4000, level: 'Supreme', color: '#000000' },
+];
+
+export function ratedUserFilter(domainId: string, uid: number) {
+    return {
+        domainId, uid, recordType: 'user', active: true, valid: true, qualified: true, pendingCommit: { $ne: true },
+        $expr: { $eq: ['$after.ratedCount', { $add: ['$before.ratedCount', 1] }] },
+    };
+}
+
 export interface RatingState {
     internalRating: number;
     rating: number;

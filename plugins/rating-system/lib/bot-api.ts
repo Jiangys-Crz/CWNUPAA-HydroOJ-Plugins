@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { PROBLEM_RATING_VERSION } from './problem-rating';
+import { ratedUserFilter } from './rating';
 
 const DOMAIN = 'system';
 const OJ_ORIGIN = 'https://oj.cwnupaa.com';
@@ -125,8 +126,7 @@ export function createBotApi(models: any) {
                 maxTimeMS: QUERY_TIMEOUT_MS,
             }),
             settlements.aggregate([
-                { $match: { domainId: DOMAIN, uid, recordType: 'user', active: true, valid: true, qualified: true,
-                    pendingCommit: { $ne: true }, $expr: { $eq: ['$after.ratedCount', { $add: ['$before.ratedCount', 1] }] } } },
+                { $match: ratedUserFilter(DOMAIN, uid) },
                 { $sort: { settledAt: 1, _id: 1 } },
                 { $group: { _id: '$contestId', after: { $last: '$after' }, settledAt: { $last: '$settledAt' } } },
                 { $lookup: { from: 'rating.settlement', let: { contestId: '$_id' }, pipeline: [

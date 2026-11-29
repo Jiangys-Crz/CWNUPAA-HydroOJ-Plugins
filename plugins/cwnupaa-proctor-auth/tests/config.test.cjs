@@ -8,12 +8,10 @@ const Module = require('node:module');
 // The integration cases use Hydro's actual setting registry, without starting
 // Hydro or connecting to MongoDB. Use either a source checkout or an installed
 // hydrooj package, with that installation's dependencies available.
-const hydroSourceRoot = process.env.HYDRO_SOURCE_ROOT
-  ? path.resolve(process.env.HYDRO_SOURCE_ROOT)
-  : path.resolve(__dirname, '../../../../Hydro-master');
-const hydroRoot = process.env.HYDRO_PACKAGE_ROOT
-  ? path.resolve(process.env.HYDRO_PACKAGE_ROOT)
-  : path.join(hydroSourceRoot, 'packages/hydrooj');
+const hydroSourceRoot = process.env.HYDRO_SOURCE_ROOT;
+const hydroRoot = path.resolve(process.env.HYDRO_PACKAGE_ROOT || (hydroSourceRoot
+  ? path.join(hydroSourceRoot, 'packages/hydrooj')
+  : path.dirname(require.resolve('hydrooj/package.json'))));
 if (!fs.existsSync(path.join(hydroRoot, 'src/model/setting.ts'))) {
   throw new Error('Set HYDRO_SOURCE_ROOT to a Hydro checkout, or HYDRO_PACKAGE_ROOT to an installed hydrooj package, with dependencies installed.');
 }

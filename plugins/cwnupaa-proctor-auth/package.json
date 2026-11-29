@@ -4,7 +4,15 @@
   "description": "HydroOJ browser examination protection and contest information API for CWNU PAA proctoring.",
   "main": "index.ts",
   "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.cjs"
+  },
   "peerDependencies": {
     "hydrooj": "*"
+  },
+  "devDependencies": {
+    "@hydrooj/register": "1.0.4",
+    "hydrooj": "5.1.0",
+    "typescript": "5.9.3"
   }
 }

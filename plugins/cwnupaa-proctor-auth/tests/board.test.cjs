@@ -3,7 +3,7 @@ const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
-const ts = require('../../../apps/web/node_modules/typescript');
+const ts = require('typescript');
 
 function load(name, hydro) {
     const filename = path.resolve(__dirname, '..', name);

@@ -3,7 +3,7 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const Module = require('node:module');
 const test = require('node:test');
-const ts = require('../../../apps/web/node_modules/typescript');
+const ts = require('typescript');
 
 const tid = '691000000000000000000001';
 const rid = '691000000000000000000002';

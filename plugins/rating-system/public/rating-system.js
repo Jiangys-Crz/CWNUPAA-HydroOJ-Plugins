@@ -68,9 +68,10 @@
     (root || document).querySelectorAll('.rating-settled-edit-form').forEach(function (form) {
       if (form.getAttribute('data-rating-settled-bound') === '1') return;
       form.setAttribute('data-rating-settled-bound', '1');
+      var editable = '[name="content"], #domjudge-options [name="dj_show_schools"], #domjudge-options [data-medal-settings] input';
       var lock = function () {
         form.querySelectorAll('input, select, textarea').forEach(function (control) {
-          if (control.getAttribute('name') !== 'content' && !control.disabled) control.disabled = true;
+          if (!control.disabled && !control.matches(editable)) control.disabled = true;
         });
       };
       lock();
