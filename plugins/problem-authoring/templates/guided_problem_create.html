@@ -1,0 +1,116 @@
+{% extends "layout/basic.html" %}
+{% set title = '客观题添加' if kind == 'objective' else '简易编程题添加' %}
+{% block content %}
+<div class="row">
+  <div class="columns">
+    <div class="section">
+      <div class="section__header">
+        <h1 class="section__title">{{ title }}</h1>
+      </div>
+      <div class="section__body">
+        <form id="guided-problem-form" class="guided-workspace" data-kind="{{ kind }}" data-token="{{ token }}"
+              data-max-items="{{ limits.items }}" data-max-options="{{ limits.options }}"
+              data-max-bytes="{{ limits.payload }}" hidden>
+          <div class="guided-editor">
+            <fieldset class="guided-fields">
+              <label>{{ '题组标题' if kind == 'objective' else '题目名称' }}
+                <input name="title" class="textbox" maxlength="200" required>
+              </label>
+              <label class="guided-check"><input name="hidden" type="checkbox"> 创建为隐藏题目</label>
+              {% if kind == 'objective' %}
+              <p>将单选、多选、判断和填空组合成一道 Hydro 客观题。多选题全对得满分，漏选且无错选得一半分（向下取整）。</p>
+              {% else %}
+              <label>题面（Markdown）
+                <textarea name="content" class="textbox" rows="16" maxlength="200000" required>{{ statementTemplate }}</textarea>
+              </label>
+              <p>公开样例写入题面里的 <code>input1</code> 和 <code>output1</code> 代码块。下方测试点用于后台评测。</p>
+              <div class="guided-actions">
+                <label>时间限制（ms）<input name="timeMs" class="textbox" type="number" min="1" max="60000" value="1000" required></label>
+                <label>内存限制（MiB）<input name="memoryMb" class="textbox" type="number" min="1" max="4096" value="256" required></label>
+              </div>
+              {% endif %}
+              <h2>{{ '小题' if kind == 'objective' else '后台测试点' }}</h2>
+              <p class="guided-summary" role="status" aria-live="polite"></p>
+              <div class="guided-items"></div>
+              <div class="guided-actions">
+                {% if kind == 'objective' %}
+                <label>新增题型
+                  <select class="textbox" name="questionKind">
+                    <option value="single">单选题</option>
+                    <option value="multiple">多选题</option>
+                    <option value="boolean">判断题</option>
+                    <option value="fill">填空题</option>
+                  </select>
+                </label>
+                {% endif %}
+                <button type="button" class="rounded button" data-action="add">{{ '添加小题' if kind == 'objective' else '添加测试点' }}</button>
+              </div>
+            </fieldset>
+            <p class="guided-error" role="alert" hidden></p>
+            <div class="guided-actions">
+              <button type="submit" class="primary rounded button">创建并保存</button>
+              <a href="{{ url('problem_main') }}" class="rounded button" data-no-instant>返回题库</a>
+            </div>
+          </div>
+          <aside class="guided-preview-pane" aria-labelledby="guided-preview-title">
+            <div class="guided-preview-heading">
+              <h2 id="guided-preview-title">实时预览</h2>
+              <button type="button" class="rounded button" data-action="refresh-preview">刷新预览</button>
+            </div>
+            <p class="guided-preview-status" role="status"></p>
+            <div class="guided-preview typo" aria-label="题面预览"></div>
+          </aside>
+        </form>
+        <p id="guided-problem-loading">正在加载编辑表单。此页面需要启用 JavaScript。</p>
+      </div>
+    </div>
+  </div>
+</div>
+<template id="guided-item-template">
+  <section class="guided-item">
+    <div class="guided-actions guided-item-header">
+      <h3 class="guided-item-title"></h3>
+      <button type="button" class="rounded button" data-action="up">上移</button>
+      <button type="button" class="rounded button" data-action="down">下移</button>
+      <button type="button" class="rounded button" data-action="remove">删除</button>
+    </div>
+    <label>分值<input name="score" class="textbox guided-score" type="number" min="1" max="100" value="5" required></label>
+    {% if kind == 'objective' %}
+    <label>题干（Markdown）<textarea name="stem" class="textbox" rows="5" maxlength="200000" required></textarea></label>
+    <div class="guided-choices" hidden>
+      <p>勾选标准答案，选项按 A、B、C… 排列。</p>
+      <div class="guided-options"></div>
+      <button type="button" class="rounded button" data-action="add-option">添加选项</button>
+    </div>
+    <label class="guided-boolean" hidden>标准答案
+      <select class="textbox" name="booleanAnswer" disabled required>
+        <option value="">请选择</option>
+        <option value="A">正确</option>
+        <option value="B">错误</option>
+      </select>
+    </label>
+    <label class="guided-fill" hidden>标准答案
+      <input class="textbox" name="fillAnswer" placeholder="单行文本，区分大小写" maxlength="2000" disabled required>
+    </label>
+    {% else %}
+    <label>输入数据<textarea name="input" class="textbox" rows="5" spellcheck="false" required></textarea></label>
+    <label class="guided-check"><input type="checkbox" name="emptyInput"> 确认使用空输入（0 字节）</label>
+    <label>预期输出<textarea name="output" class="textbox" rows="5" spellcheck="false" required></textarea></label>
+    <label class="guided-check"><input type="checkbox" name="emptyOutput"> 确认使用空输出（0 字节）</label>
+    {% endif %}
+  </section>
+</template>
+{% if kind == 'objective' %}
+<template id="guided-option-template">
+  <div class="guided-option">
+    <div class="guided-actions">
+      <label class="guided-check"><input type="checkbox" data-answer> <span class="guided-option-label"></span> · 标准答案</label>
+      <button type="button" class="rounded button" data-action="remove-option">删除选项</button>
+    </div>
+    <label><span class="guided-option-label"></span>（Markdown）
+      <textarea class="textbox" rows="2" maxlength="20000" required></textarea>
+    </label>
+  </div>
+</template>
+{% endif %}
+{% endblock %}

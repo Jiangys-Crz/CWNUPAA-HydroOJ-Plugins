@@ -1,0 +1,10 @@
+{
+  "name": "contest-info-board",
+  "version": "1.0.0",
+  "description": "Contest information board with per-user accepted problem status",
+  "main": "index.ts",
+  "private": true,
+  "peerDependencies": {
+    "hydrooj": "*"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "reset-user-password",
+  "version": "1.0.0",
+  "description": "Reset a Hydro user password to 123456 by uid from the control panel",
+  "main": "index.ts",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.cjs"
+  },
+  "peerDependencies": {
+    "hydrooj": "*"
+  }
+}

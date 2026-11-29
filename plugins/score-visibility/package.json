@@ -1,0 +1,10 @@
+{
+  "name": "score-visibility",
+  "version": "1.0.0",
+  "description": "Control score/correctness visibility for contests and homework",
+  "main": "index.ts",
+  "private": true,
+  "peerDependencies": {
+    "hydrooj": "*"
+  }
+}

@@ -1,0 +1,155 @@
+{% extends "layout/basic.html" %}
+{% block content %}
+<div class="row">
+  <div class="medium-9 columns">
+    <div class="section">
+      <div class="section__header">
+        <h1 class="section__title">{{ _('quiz.import.title') }}</h1>
+      </div>
+      <div class="section__body">
+        <form method="post" enctype="multipart/form-data">
+          <p>{{ _('quiz.import.upload') }}:
+            <input type="file" name="file" accept=".md,.markdown,.txt,.zip">
+          </p>
+          <div class="row">
+            {{ form.form_radio({
+              label: 'quiz.import.mode',
+              columns: 12,
+              name: 'mode',
+              value: 'auto',
+              options: [
+                ['auto', 'quiz.import.mode.auto'],
+                ['split', 'quiz.import.mode.split'],
+                ['merge', 'quiz.import.mode.merge']
+              ],
+              row: false,
+              help_text: 'quiz.import.mode.help'
+            }) }}
+          </div>
+          <div class="row">
+            {{ form.form_text({
+              label: 'quiz.import.defaultScore',
+              columns: 6,
+              name: 'defaultScore',
+              type: 'float',
+              value: '',
+              row: false,
+              help_text: 'quiz.import.defaultScore.help'
+            }) }}
+            {{ form.form_text({
+              label: 'quiz.import.tags',
+              columns: 6,
+              name: 'tags',
+              value: '',
+              row: false,
+              help_text: 'quiz.import.tags.help'
+            }) }}
+          </div>
+          <div class="row">
+            {{ form.form_radio({
+              label: 'quiz.import.multiPolicy',
+              columns: 12,
+              name: 'multiPolicy',
+              value: 'partial',
+              options: [
+                ['partial', 'quiz.import.multiPolicy.partial'],
+                ['strict', 'quiz.import.multiPolicy.strict']
+              ],
+              row: false,
+              help_text: 'quiz.import.multiPolicy.help'
+            }) }}
+          </div>
+          <div class="row">
+            {{ form.form_radio({
+              label: 'quiz.import.fillMatch',
+              columns: 12,
+              name: 'fillMatch',
+              value: 'exact',
+              options: [
+                ['exact', 'quiz.import.fillMatch.exact'],
+                ['ignorecase', 'quiz.import.fillMatch.ignorecase']
+              ],
+              row: false,
+              help_text: 'quiz.import.fillMatch.help'
+            }) }}
+          </div>
+          <div class="row">
+            {{ form.form_checkbox({
+              label: 'quiz.import.showScores',
+              columns: 6,
+              name: 'showScores',
+              value: true,
+              placeholder: 'quiz.import.showScores.help',
+              row: false
+            }) }}
+            {{ form.form_checkbox({
+              label: 'quiz.import.showExplanation',
+              columns: 6,
+              name: 'showExplanation',
+              placeholder: 'quiz.import.showExplanation.help',
+              row: false
+            }) }}
+          </div>
+          <div class="row">
+            {{ form.form_text({
+              label: 'quiz.import.pidPrefix',
+              columns: 6,
+              name: 'pidPrefix',
+              value: '',
+              row: false,
+              help_text: 'quiz.import.pidPrefix.help'
+            }) }}
+            {{ form.form_checkbox({
+              label: 'quiz.import.hidden',
+              columns: 6,
+              name: 'hidden',
+              placeholder: 'quiz.import.hidden',
+              row: false
+            }) }}
+          </div>
+          <div class="row"><div class="columns">
+            <input type="submit" class="rounded primary button" value="{{ _('Upload') }}">
+          </div></div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="medium-3 columns">
+    <div class="section side">
+      <div class="section__body typo">
+        <h2>{{ _('quiz.import.whatis') }}</h2>
+        <p>{{ _('quiz.import.whatis.desc') }}</p>
+        <h2>{{ _('quiz.import.format') }}</h2>
+        <p>{{ _('quiz.import.format.desc') }}</p>
+        <h2>{{ _('quiz.import.format.example') }}</h2>
+        <pre><code># 独立单选：以下哪个是质数？
+- A. 4
+- B. 9
+- C. 7
+- D. 15
+
+答案：C
+分值：2
+> 解析：质数又称素数，7 只有 1 和它本身两个约数。
+
+# 独立判断：光在真空中沿直线传播。
+答案：正确
+
+# 阅读大题（一个题目含多道小题，小题前标序号、标题内写（N分））
+观察下图：![](assets/rock.png)
+## 1.（2分）多选：以下哪些是水循环的环节？
+- A. 蒸发
+- B. 降水
+- C. 光合作用
+- D. 径流
+
+答案：A、B、D
+## 2.（1分）填空：中国的首都是____。
+答案：北京|北京市
+## 3.（3分）判断：人口自然增长率 = 出生率 - 死亡率。
+答案：对</code></pre>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

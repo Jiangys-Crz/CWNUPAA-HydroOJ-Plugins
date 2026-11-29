@@ -1,0 +1,9 @@
+<div class="section side">
+  <div class="section__header"><h2 class="section__title">题库管理</h2></div>
+  <ol class="menu">
+    <a class="menu__link" href="{{ url('problem_main') }}" data-no-instant><span class="icon icon-list"></span> 返回题库</a>
+    <a class="menu__link" href="{{ url('problem_duplicate') }}" data-no-instant><span class="icon icon-search"></span> 题目重复检测</a>
+    <a class="menu__link" href="{{ url('problem_duplicate_recycle') }}" data-no-instant><span class="icon icon-delete"></span> 重复题回收站</a>
+  </ol>
+  <div class="section__body pd-muted">仅超级管理员可以检测和处理当前域的题目。</div>
+</div>

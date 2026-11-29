@@ -1,0 +1,15 @@
+{
+  "name": "cwnupaa-external-login",
+  "version": "1.0.0",
+  "description": "CWNU PAA external account login for Hydro",
+  "main": "index.ts",
+  "author": "Codex",
+  "license": "MIT",
+  "private": true,
+  "peerDependencies": {
+    "hydrooj": "*"
+  },
+  "scripts": {
+    "test": "node --test tests/login.test.cjs"
+  }
+}

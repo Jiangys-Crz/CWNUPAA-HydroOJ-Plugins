@@ -1,0 +1,84 @@
+{% import "components/paginator.html" as paginator with context %}
+{% extends "layout/basic.html" %}
+{{ set(UiContext, 'tdoc', tdoc) }}
+{{ set(UiContext, 'tsdoc', tsdoc) }}
+{% set type = 'homework' if tdoc.rule == 'homework' else 'contest' %}
+{# isAdmin / ended / hidingActive / finalScoreboard 由插件在服务器端注入（见 index.ts）。
+   模板内不做日期运算：nunjucks 表达式不支持 new Date(...)。 #}
+
+{% block content %}
+<div class="row"><div class="medium-12 columns scoreboard--{{ tdoc.rule }}">
+  <div class="section visible">
+    {% if type == 'homework' %}
+    <div class="section__header" style="position: relative;">
+      <a href="{{ url('homework_detail', tid=tdoc.docId) }}" style="position: absolute; left: 0; top: 50%; transform: translateY(-50%); white-space: nowrap; z-index: 1;">
+        <span class="icon icon-chevron_left"></span> {{ _('返回作业') }}
+      </a>
+      <h1 class="section__title" style="flex: 1; text-align: center;">
+        <a href="{{ url('homework_detail', tid=tdoc.docId) }}">{{ tdoc.title }}</a>
+      </h1>
+    </div>
+    {% endif %}
+    <div class="section__header" style="min-height: 60px;">
+      {% if (isAdmin and finalScoreboard) or not hidingActive %}
+      {%- for ext in ['HTML', 'CSV', 'Ghost'] -%}
+        <a class="button" target="_blank" href="{{ url(type + '_scoreboard_view', tid=tdoc.docId, view=ext.toLowerCase()) }}">
+          <span class="icon icon-download"></span> {{ _('Export as {0}').format(ext) }}
+        </a>
+      {%- endfor -%}
+      {% for id, name in availableViews %}{% if not ['html', 'csv', 'default', 'ghost'].includes(id) %}
+        <a class="button" target="_blank" href="{{ url(type + '_scoreboard_view', tid=tdoc.docId, view=id) }}">
+          <span class="icon icon-copy"></span> {{ _(name) }}
+        </a>
+      {% endif %}{% endfor %}
+      {% endif %}
+      {% if model.contest.isDone(tdoc) and tdoc.lockAt and handler.user.own(tdoc) and not tdoc.unlocked %}
+        <form method="POST">
+          <input type="hidden" name="operation" value="unlock">
+          <button type="submit" class="button">
+            <span class="icon icon-feeling-lucky"></span> {{ _('Unlock scoreboard') }}
+          </button>
+        </form>
+      {% endif %}
+      <div class="section__tools">
+        {% if isAdmin %}
+        <label class="checkbox" style="margin: 0 1em 0 0;">
+          <input type="checkbox" name="finalScoreboard"{% if finalScoreboard %} checked{% endif %}>{{ _('查看最终排行榜') }}
+        </label>
+        {% endif %}
+        <select class="select filter" name="list" style="display: inline-block; width: auto; margin: 0; vertical-align: middle;">
+          <option value="all">{{ _('All Users') }}</option>
+          <option value="star">{{ _('Starred Users') }}</option>
+          <option value="rank">{{ _('Ranked Users') }}</option>
+          {% for group in groups %}
+            <option value="{{ group.uids.join(',') }}">{{ group.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    {% if hidingActive and (not isAdmin or not finalScoreboard) %}
+    <div class="section__body no-padding">
+      <blockquote class="note">
+        {% if tdoc.rule == 'homework' and tdoc.showScore == false %}
+          {{ _('成绩已由管理员隐藏。') }}
+        {% endif %}
+        {% if tdoc.showObjectiveScore == false %}
+          {{ _('客观题得分已隐藏，总成绩不包含客观题得分。') }}
+        {% endif %}
+      </blockquote>
+    </div>
+    {% endif %}
+    {% include "partials/scoreboard.html" %}
+  </div>
+</div></div>
+<script>
+  (function () {
+    const cb = document.querySelector('input[name="finalScoreboard"]');
+    if (!cb) return;
+    cb.addEventListener('change', () => {
+      document.cookie = `final_scoreboard=${cb.checked ? '1' : '0'}; path=/; SameSite=Lax`;
+      window.location.reload();
+    });
+  })();
+</script>
+{% endblock %}

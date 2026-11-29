@@ -1,0 +1,27 @@
+{% extends "layout/basic.html" %}
+{% block content %}
+{% include "partials/problem_duplicate_assets.html" %}
+<div class="row pd">
+  <div class="medium-12 columns">
+    <div class="section"><div class="section__header"><h1 class="section__title">对比题面 · 选择保留</h1></div><div class="section__body">
+      <div class="pd-card-top"><div class="pd-match-summary"><span class="pd-badge {{ 'yellow' if pair.similarity < 0.9 else '' }}">题面 {{ percent(pair.similarity) }}%</span><span>题名 {{ percent(pair.titleSimilarity) }}%</span></div><a href="{{ url('problem_duplicate', query={jobId:job._id}) }}" data-no-instant>← 返回检测结果</a></div>
+      <p class="pd-subtitle">以下是检测时的题面正文，已去除排版。请同时核对两题的题目文件和数据，再决定保留哪一题。</p>
+      {% if pair.decision != 'pending' %}<p class="pd-warning">{{ pair.statusText }}{{ '；移入回收站的题目已恢复，重新检测后可以再次选择。' if pair.restoredAt else '。' }}</p>
+      {% elif not pair.fresh %}<p class="pd-warning">题面或题名已修改，或题目已删除 / 归档。请重新检测后处理。</p>
+      {% elif job.status != 'complete' %}<p class="pd-warning">本次检测尚未完整完成，暂不能处理题目。</p>{% endif %}
+      <form method="post" action="{{ url('problem_duplicate_detail', pairId=pair._id) }}" class="pd-decisions" data-pd-decision>
+        <button class="primary rounded button" name="choice" value="first" type="submit" {% if not pair.fresh or pair.decision != 'pending' or job.status != 'complete' %}disabled{% endif %}>保留左侧题目</button>
+        <button class="primary rounded button" name="choice" value="second" type="submit" {% if not pair.fresh or pair.decision != 'pending' or job.status != 'complete' %}disabled{% endif %}>保留右侧题目</button>
+        <button class="rounded button" name="choice" value="both" type="submit" {% if not pair.fresh or pair.decision != 'pending' or job.status != 'complete' %}disabled{% endif %}>两题都保留</button>
+      </form>
+      <p class="pd-muted">处理成功后自动进入下一对待处理题目；没有可处理的题目时，返回本次检测结果。</p>
+      <p class="pd-muted">保留一题会将另一题移入可恢复的回收站，并从题库列表移出。比赛、训练、提交和文件仍可按原题目编号访问。“两题都保留”的决定会在题面不变时沿用。</p>
+    </div></div>
+    <div class="pd-compare">
+      {% for item, text, side in [[first, firstText, '左侧'], [second, secondText, '右侧']] %}
+      <div class="section"><div class="section__header"><h2 class="section__title">{{ side }} · <a href="{{ url('problem_detail', pid=item.docId) }}" data-no-instant>{{ item.pid or item.docId }} · {{ item.title }}</a></h2><div class="pd-meta">提交 {{ item.nSubmit }} 次 · 通过 {{ item.nAccept }} 次 · {{ '隐藏题目' if item.hidden else '公开题目' }}<br>题面语言：{{ pair.firstLanguage if side == '左侧' else pair.secondLanguage }} · <a href="{{ url('problem_files', pid=item.docId) }}" data-no-instant>查看题目文件</a> · <a href="{{ url('user_detail', uid=item.owner) }}" data-no-instant>发布者主页</a></div></div><pre class="pd-source">{{ text }}</pre></div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

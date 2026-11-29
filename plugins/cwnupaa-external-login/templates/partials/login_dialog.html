@@ -1,0 +1,13 @@
+<div class="dialog dialog--signin" style="display:none">
+  <div class="dialog__content">
+    <div class="dialog--signin__main">
+      <div class="dialog--signin__close-container supplementary">
+        <a name="dialog--signin__close" href="javascript:;">{{ _('CLOSE') }}</a>
+      </div>
+      <h1 class="dialog--signin__title">登录</h1>
+      {% set cwnupaa_inverse = false %}
+      {% include "partials/cwnupaa_login_form.html" %}
+    </div>
+  </div>
+</div>
+{% include "partials/cwnupaa_login_script.html" %}

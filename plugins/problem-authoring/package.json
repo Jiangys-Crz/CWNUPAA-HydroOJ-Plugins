@@ -1,0 +1,11 @@
+{
+    "name": "problem-authoring",
+    "version": "1.0.0",
+    "description": "Guided objective and programming problem creation for Hydro",
+    "main": "index.ts",
+    "private": true,
+    "peerDependencies": {
+        "hydrooj": "*",
+        "@hydrooj/ui-default": "*"
+    }
+}

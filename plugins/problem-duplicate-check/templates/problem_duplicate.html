@@ -1,0 +1,64 @@
+{% extends "layout/basic.html" %}
+{% block content %}
+{% include "partials/problem_duplicate_assets.html" %}
+<div class="row pd">
+  <div class="medium-9 columns">
+    <div class="section">
+      <div class="section__header"><h1 class="section__title">题目重复检测</h1></div>
+      <div class="section__body">
+        <p class="pd-subtitle">比较当前域整个题库的题面，包括隐藏题目。仅显示题面相似度 <strong>≥80%</strong>，且题名达到所选相似度的题目配对。逐对查看后，可以保留其中一题，也可以都保留。</p>
+        <div class="pd-toolbar">
+          <form method="post" action="{{ url('problem_duplicate') }}" class="pd-toolbar" data-pd-start>
+            <label>题名相似度
+              <select name="titleThreshold">
+                {% for threshold in [50, 60, 70, 80, 90, 100] %}
+                <option value="{{ threshold }}" {% if (job and job.titleThreshold*100 == threshold) or (not job and threshold == 60) %}selected{% endif %}>{{ threshold }}%{{ '（默认）' if threshold == 60 else ('（题名相同）' if threshold == 100 else '') }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <button class="primary rounded button" type="submit" {% if activeJob %}disabled{% endif %}>{{ '检测进行中' if activeJob else ('重新检测' if job else '开始检测') }}</button>
+          </form>
+          {% if activeJob %}<form method="post" action="{{ url('problem_duplicate_cancel') }}" data-pd-cancel>
+            <input type="hidden" name="jobId" value="{{ activeJob._id }}">
+            <button class="rounded button" type="submit" {% if activeJob.status == 'cancelling' %}disabled{% endif %}>停止检测</button>
+          </form>{% endif %}
+        </div>
+        <p class="pd-muted" style="margin-top:14px">每次点击执行一次任务。忽略 Markdown / HTML 排版，保留正文、数字、公式、样例内容；题名中的有效编号仍区分。短题面也参与比较，请结合题目文件人工复核。</p>
+        {% if job %}
+        <div class="pd-job" {% if job.active %}data-pd-status="{{ url('problem_duplicate_status', jobId=job._id) }}"{% endif %}>
+          <strong data-pd-label>{{ statuses[job.status] }}</strong>
+          <p data-pd-phase>{{ job.phase }}</p>
+          <div class="pd-stats">
+            <span><b data-pd-total>{{ job.total }}</b>题目</span>
+            <span><b data-pd-checked>{{ job.checked }}</b>已检查组合 / <span data-pd-comparisons>{{ job.comparisons }}</span></span>
+            <span><b data-pd-resultCount>{{ job.resultCount }}</b>相似配对</span>
+            <span><b data-pd-skipped>{{ job.skipped }}</b>未提取正文</span>
+          </div>
+          <p class="pd-muted">题面门槛 80% · 题名门槛 {{ percent(job.titleThreshold) }}% · {{ datetimeSpan(job.createdAt)|safe }}</p>
+          <a hidden data-pd-ready href="{{ url('problem_duplicate', query={jobId:job._id}) }}" data-no-instant>检测状态已更新，点击查看结果 →</a>
+          <p hidden data-pd-error class="pd-muted">暂时无法更新进度，稍后重试。</p>
+          {% if job.status == 'failed' or job.status == 'cancelled' or job.status == 'cancelling' %}<p class="pd-warning">本次没有完成全部检测，不能处理题目。请重新检测后操作。</p>{% endif %}
+          {% if job.warnings.length %}<details class="pd-muted"><summary>未提取到正文的题目（最多列出 100 道）</summary><ul>{% for warning in job.warnings %}<li>{{ warning }}</li>{% endfor %}</ul></details>{% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="section">
+      <div class="section__header"><h2 class="section__title">相似题目 <span class="pd-muted">{{ count }} 对</span></h2></div>
+      <div class="section__body">
+        {% if job %}<nav class="pd-tabs"><a class="{{ 'active' if view == 'pending' else '' }}" href="{{ url('problem_duplicate', query={jobId:job._id, view:'pending'}) }}" data-no-instant>待处理</a><a class="{{ 'active' if view == 'all' else '' }}" href="{{ url('problem_duplicate', query={jobId:job._id, view:'all'}) }}" data-no-instant>全部结果</a></nav>{% endif %}
+        {% for item in rows %}
+        <article class="pd-card">
+          <div class="pd-card-top"><div class="pd-match-summary"><span class="pd-badge {{ 'yellow' if item.similarity < 0.9 else '' }}">题面 {{ percent(item.similarity) }}%</span><span class="pd-title">题名 {{ percent(item.titleSimilarity) }}%</span></div><span class="pd-muted">{{ item.statusText }}</span></div>
+          <div class="pd-names"><a class="pd-name" href="{{ url('problem_detail', pid=item.firstDocId) }}" data-no-instant><span class="pd-muted">题目 {{ item.firstDocId }}</span><strong>{{ item.firstTitle }}</strong></a><span class="pd-arrow">↔</span><a class="pd-name" href="{{ url('problem_detail', pid=item.secondDocId) }}" data-no-instant><span class="pd-muted">题目 {{ item.secondDocId }}</span><strong>{{ item.secondTitle }}</strong></a></div>
+          <div class="pd-card-bottom"><span class="pd-muted">{{ '逐份核对题面和测试数据，再选择保留。' if item.fresh else '请查看处理状态，必要时恢复或重新检测。' }}</span><a href="{{ url('problem_duplicate_detail', pairId=item._id) }}" data-no-instant>对比题面 · 选择保留 →</a></div>
+        </article>
+        {% else %}<div class="pd-empty">{{ '点击开始检测，生成相似题目列表。' if not job else ('检测进行中，完成后点击查看结果。' if job.active else ('当前没有待处理的相似题目。' if view == 'pending' else '没有符合题面与题名门槛的题目配对。')) }}</div>{% endfor %}
+        {% if pageCount > 1 %}<nav class="pd-pagination">{% if page > 1 %}<a href="{{ url('problem_duplicate', query={jobId:job._id, view:view, page:page-1}) }}">上一页</a>{% endif %}<span>{{ page }} / {{ pageCount }}</span>{% if page < pageCount %}<a href="{{ url('problem_duplicate', query={jobId:job._id, view:view, page:page+1}) }}">下一页</a>{% endif %}</nav>{% endif %}
+      </div>
+    </div>
+    {% if history.length > 1 %}<div class="section"><div class="section__header"><h2 class="section__title">最近检测</h2></div><div class="section__body pd-history">{% for item in history %}<a href="{{ url('problem_duplicate', query={jobId:item._id}) }}" data-no-instant>{{ datetimeSpan(item.createdAt)|safe }} · {{ statuses[item.status] }}</a>{% endfor %}</div></div>{% endif %}
+  </div>
+  <div class="medium-3 columns">{% include "partials/problem_duplicate_sidebar.html" %}<div class="section side"><div class="section__body pd-muted"><p>保留一题时，另一题移入回收站，不再列在题库中。</p><p>题目文件、比赛、训练和提交记录继续保留。可以随时恢复。</p><a href="{{ url('problem_duplicate_recycle') }}">回收站 · {{ recycleCount }} 道题 →</a></div></div></div>
+</div>
+{% endblock %}

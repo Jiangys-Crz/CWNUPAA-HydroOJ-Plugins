@@ -1,0 +1,13 @@
+{
+  "name": "problem-duplicate-check",
+  "version": "1.0.1",
+  "description": "Superadministrator problem statement duplicate review for the current Hydro domain",
+  "main": "index.js",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "peerDependencies": { "hydrooj": ">=4.9.0" },
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "test": "node -r @hydrooj/register --test tests/*.test.ts"
+  }
+}

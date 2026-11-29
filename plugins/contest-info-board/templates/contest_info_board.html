@@ -1,0 +1,76 @@
+{% extends "layout/basic.html" %}
+{% block content %}
+<style>
+.contest-info-board__tools { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
+.contest-info-board-page { width: 100%; min-height: calc(100vh - 7rem); padding: 0 1rem; box-sizing: border-box; }
+.contest-info-board-page > .row { width: 100%; max-width: none; }
+.contest-info-board-page > .row > .columns { padding-left: 0; padding-right: 0; }
+.contest-info-board-page .section { min-height: calc(100vh - 9rem); }
+.contest-info-board__search { display: flex; gap: .5rem; max-width: 25rem; width: 100%; }
+.contest-info-board__search .textbox { flex: 1; min-width: 0; }
+.contest-info-board__table-wrap { width: 100%; overflow-x: hidden; }
+.contest-info-board__table { width: 100%; table-layout: fixed; }
+.contest-info-board__table th:first-child, .contest-info-board__table td:first-child { width: 15rem; }
+.contest-info-board__table th, .contest-info-board__table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contest-info-board__table td.is-accepted { background: #e3f5e7; color: #238b45; font-weight: 600; }
+.contest-info-board__table td.is-accepted a { color: inherit; }
+.contest-info-board__table td.is-empty { background: transparent; }
+.contest-info-board__table tbody tr:nth-child(even) td.is-empty { background: #f5f5f5; }
+.contest-info-board__rated { display: inline-block; margin-left: .45rem; padding: .1rem .35rem; border-radius: .2rem; background: #fff0f5; color: #d14; font-size: .75em; font-weight: 600; vertical-align: middle; }
+@media (max-width: 600px) {
+  .contest-info-board__tools { justify-content: stretch; }
+  .contest-info-board__search { max-width: none; }
+  .contest-info-board__table th:first-child, .contest-info-board__table td:first-child { width: 11rem; }
+}
+</style>
+<div class="contest-info-board-page">
+<div class="row">
+  <div class="medium-12 columns">
+    <div class="section">
+      <div class="section__header">
+        <h1 class="section__title">比赛信息板</h1>
+        <div class="section__tools">
+          <form method="get" class="contest-info-board__search">
+            <input class="textbox compact" name="uid" value="{{ searchUid }}" inputmode="numeric" pattern="[0-9]*" placeholder="{{ _('Search by UID') }}">
+            <button class="primary button" type="submit">{{ _('Search') }}</button>
+          </form>
+        </div>
+      </div>
+      <div class="section__body no-padding">
+        {% if not contests.length %}
+          {{ nothing.render('There are no contests...') }}
+        {% else %}
+          <div class="contest-info-board__table-wrap">
+            <table class="data-table contest-info-board__table">
+              <thead>
+                <tr>
+                  <th>{{ _('Contest') }}</th>
+                  {% for letter in problemColumns %}<th>{{ letter }}</th>{% endfor %}
+                </tr>
+              </thead>
+              <tbody>
+                {% for contest in contests %}
+                <tr>
+                  <td title="{{ contest.title }}"><a href="{{ url('contest_detail', tid=contest.tid) }}">{{ contest.title }}</a>{% if contest.rated %}<span class="contest-info-board__rated">{{ _('Rated') }}</span>{% endif %}</td>
+                  {% for letter in problemColumns %}
+                    {% set problem = contest.problems[loop.index0] %}
+                    {% if problem %}
+                      <td class="{% if problem.accepted %}is-accepted{% else %}is-empty{% endif %}" title="{{ problem.letter }}. {{ problem.title }}">
+                        <a href="{{ url('problem_detail', pid=problem.pid) }}">{{ problem.letter }}. {{ problem.title }}</a>
+                      </td>
+                    {% else %}
+                      <td class="is-empty"></td>
+                    {% endif %}
+                  {% endfor %}
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+{% endblock %}

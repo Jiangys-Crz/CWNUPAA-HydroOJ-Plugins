@@ -1,0 +1,12 @@
+{
+  "name": "problem-latex-image",
+  "version": "1.0.0",
+  "description": "Render HydroOJ problem formulas as PNG images for legacy browsers",
+  "main": "index.ts",
+  "private": true,
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "htmlparser2": "10.0.0",
+    "mathjax-full": "3.2.2"
+  }
+}

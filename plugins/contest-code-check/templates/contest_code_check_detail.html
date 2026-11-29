@@ -1,0 +1,33 @@
+{% extends "layout/basic.html" %}
+{% block content %}
+{% include "partials/code_check_assets.html" %}
+<div class="row code-check">
+  <div class="medium-9 columns">
+    <div class="section">
+      <div class="section__header"><h1 class="section__title">代码对比详情</h1><div class="section__tools"><a href="{{ url('contest_code_check', tid=tdoc.docId, query={jobId:pair.jobId}) }}">← 返回结果</a></div></div>
+      <div class="section__body typo">
+        <div class="cc-detail-summary"><span class="cc-badge cc-{{ severity(pair.similarity) }} cc-badge-large">{{ percent(pair.similarity) }}%</span><div><strong><a href="{{ url('problem_detail', pid=pair.pid) }}" data-no-instant>{{ pdict[pair.pid].title if pdict[pair.pid] else ('题目 ' ~ pair.pid) }}</a> · {{ languageLabel(pair.language) }}</strong><p>代码相似度 · 在 {{ pair.versions }} 个提交版本配对中选取最相似的一组</p></div></div>
+        {% if job.engine == 'Syntax tokens 1.1.0 (variables only)' %}<p class="cc-warning">这是将 C 与 C++ 分别查重的旧报告，请回到查重页重新查重以合并比较。</p>{% endif %}
+        {% if job.engine == 'JPlag 6.2.0' %}<p class="cc-warning">这是旧版结构查重报告，请回到查重页重新查重以应用新规则。</p>{% endif %}
+        <div class="cc-submission-timing">
+          <strong>提交时间对比</strong>
+          {% if timing.earlier == 'first' %}<span>左侧先提交，右侧晚 {{ timing.differenceText }}。</span>
+          {% elif timing.earlier == 'second' %}<span>右侧先提交，左侧晚 {{ timing.differenceText }}。</span>
+          {% elif timing.earlier == 'same' %}<span>两份代码在同一秒提交，无法据此确定先后。</span>
+          {% else %}<span>部分提交时间缺失，无法比较先后。</span>{% endif %}
+        </div>
+        <p class="cc-muted">左侧代码匹配覆盖 {{ percent(pair.firstSimilarity) }}%，右侧 {{ percent(pair.secondSimilarity) }}%。高亮表示匹配片段所在行；它不表示整行字符完全相同。</p>
+        {% if pair.matches.length %}
+        <div class="cc-match-list" aria-label="匹配片段">{% for match in pair.matches %}<button type="button" class="cc-match-button" data-cc-block="{{ loop.index }}" data-cc-first="{{ match.startInFirst.line }}" data-cc-second="{{ match.startInSecond.line }}">片段 {{ loop.index }} · A {{ match.startInFirst.line }}–{{ match.endInFirst.line }} / B {{ match.startInSecond.line }}–{{ match.endInSecond.line }}</button>{% endfor %}</div>
+        {% else %}<p>未找到满足当前灵敏度的匹配片段。</p>{% endif %}
+      </div>
+      <div class="cc-code-panes">
+        <div class="cc-code-pane"><div class="cc-code-heading"><strong><a href="{{ url('user_detail', uid=first.uid) }}" data-no-instant>{{ udict[first.uid].uname if udict[first.uid] else ('UID ' ~ first.uid) }}</a></strong><span>{{ first.lang }} · 提交 {{ first.id }}</span><div class="cc-submitted-at">提交时间：{% if timing.firstDate %}<time datetime="{{ timing.firstDate.toISOString() }}">{{ datetimeSpan(timing.firstDate, false, 'YYYY-MM-DD HH:mm:ss')|safe }}</time>{% else %}未知{% endif %}</div></div><div class="cc-source" data-cc-source="first"><table><tbody>{% for line in firstLines %}<tr id="cc-first-{{ line.number }}" data-blocks="{{ line.blocks|join(',') }}" class="{{ 'cc-matched' if line.blocks.length else '' }}"><td class="cc-line-number">{{ line.number }}</td><td><pre>{{ line.text or ' ' }}</pre></td></tr>{% endfor %}</tbody></table></div></div>
+        <div class="cc-code-pane"><div class="cc-code-heading"><strong><a href="{{ url('user_detail', uid=second.uid) }}" data-no-instant>{{ udict[second.uid].uname if udict[second.uid] else ('UID ' ~ second.uid) }}</a></strong><span>{{ second.lang }} · 提交 {{ second.id }}</span><div class="cc-submitted-at">提交时间：{% if timing.secondDate %}<time datetime="{{ timing.secondDate.toISOString() }}">{{ datetimeSpan(timing.secondDate, false, 'YYYY-MM-DD HH:mm:ss')|safe }}</time>{% else %}未知{% endif %}</div></div><div class="cc-source" data-cc-source="second"><table><tbody>{% for line in secondLines %}<tr id="cc-second-{{ line.number }}" data-blocks="{{ line.blocks|join(',') }}" class="{{ 'cc-matched' if line.blocks.length else '' }}"><td class="cc-line-number">{{ line.number }}</td><td><pre>{{ line.text or ' ' }}</pre></td></tr>{% endfor %}</tbody></table></div></div>
+      </div>
+      <div class="section__body cc-muted">以上为查重时保存的代码快照。相似结果需要结合题目、公共模板和实际提交情况进行人工复核。</div>
+    </div>
+  </div>
+  <div class="medium-3 columns">{% include 'partials/contest_sidebar_management.html' %}</div>
+</div>
+{% endblock %}

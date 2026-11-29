@@ -1,0 +1,8 @@
+69ebaac71162a09a88a7d91397a6d181b0e4fe282671d740b2fc68b7d15f37cf  hydro-league-agent-0.1.0-source.zip
+9cbfa9563f21a2a225128927bb340925733ad971a7ce4499f217bf48debabd6d  hydro-league-agent-0.1.0.tgz
+4fe5270e6efb7c72005b018e4872179ab8e1ed0a7a872fbef1e1ef4169bab971  hydro-league-hub-0.1.0-linux-amd64.docker.tar.gz
+7923e78c27b1a7dee5335f7a5d399492b0c3c7aa7039322fc5d4ed2ce6efda31  hydro-league-sync-0.1.0-source.zip
+175a9da81bd32b58f8e782f128eafb15d981b0e124253fe8421d80b1b55ba974  install-beta9.sh
+083a8c902ff5d5777614bc768e6ec61fd6f1ac2504b603b1850cc169974ed5d2  league-participant-template.xlsx
+8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  LICENSE
+5cf593b18110e0774a14017be5e0cab384c05c5da3fb60ad851159a1e01e5959  NOTICE

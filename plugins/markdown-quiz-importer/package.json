@@ -1,0 +1,12 @@
+{
+    "name": "markdown-quiz-importer",
+    "version": "1.0.0",
+    "description": "Batch import multiple-choice and true/false questions from a Markdown file",
+    "main": "index.ts",
+    "author": "Hydro Community",
+    "license": "MIT",
+    "private": true,
+    "peerDependencies": {
+        "hydrooj": "*"
+    }
+}

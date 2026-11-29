@@ -1,0 +1,123 @@
+{% extends "layout/basic.html" %}
+{% block content %}
+{% include "partials/code_check_assets.html" %}
+<div class="row code-check">
+  <div class="medium-9 columns">
+    <div class="section">
+      <div class="section__header"><h1 class="section__title">比赛代码查重</h1></div>
+      <div class="section__body typo">
+        <p>按所选题目和提交范围，比较所有选手在同一道题、同一语言族下的代码。C 与 C++ 合并查重，各编译器版本也归入对应语言族。仅归一化变量名，忽略格式和注释；关键字、运算符、类型、函数名和常量仍按原值区分。结果保留每对选手最相似的提交版本。</p>
+        <p class="cc-legend"><span class="cc-badge cc-high">高 · ≥80%</span> <span class="cc-badge cc-medium">中 · 50%–79%</span> <span class="cc-badge cc-low">低 · &lt;50%</span></p>
+        <p class="cc-muted">显示每组选手历史版本中的最高代码相似度，包含公共模板。常见算法和较短代码也可能高度相似，请结合匹配片段复核；可选择「仅 AC 提交」和「低灵敏度」减少短提交与短片段的干扰。</p>
+        <div class="cc-controls" data-cc-controls data-active-id="{{ activeJob._id }}" data-active-status="{{ activeJob.status }}" data-report-id="{{ job._id }}">
+        <form method="post" action="{{ codeCheckUrl }}" class="cc-start" data-cc-start>
+          <label>查重题目
+            <select name="pid">
+              <option value="">全部题目</option>
+              {% for problemId in tdoc.pids %}<option value="{{ problemId }}" {% if job and job.pids.length == 1 and job.pids[0] == problemId %}selected{% endif %}>{{ pdict[problemId].title if pdict[problemId] else ('题目 ' ~ problemId) }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>查重方式
+            <select name="minTokens">
+              <option value="9" {% if not job or job.minTokens == 9 %}selected{% endif %}>标准（语法单元匹配）</option>
+              <option value="5" {% if job and job.minTokens == 5 %}selected{% endif %}>高灵敏度（包含更短片段）</option>
+              <option value="15" {% if job and job.minTokens == 15 %}selected{% endif %}>低灵敏度（侧重更长片段）</option>
+            </select>
+          </label>
+          <label>提交范围
+            <select name="submissionScope">
+              <option value="all" {% if not job or job.submissionScope != 'accepted' %}selected{% endif %}>所有提交</option>
+              <option value="accepted" {% if job and job.submissionScope == 'accepted' %}selected{% endif %}>仅已通过（AC）提交</option>
+            </select>
+          </label>
+          <button type="submit" class="primary rounded button" {% if activeJob %}disabled{% endif %}>{{ '查重进行中' if activeJob else ('重新查重' if job else '开始查重') }}</button>
+        </form>
+        <form method="post" action="{{ codeCheckCancelUrl }}" class="cc-cancel" data-cc-cancel {% if not activeJob %}hidden{% endif %}>
+          <input type="hidden" name="jobId" value="{{ activeJob._id }}">
+          <button type="submit" class="rounded button" {% if activeJob.status == 'cancelling' %}disabled{% endif %}>{{ '正在停止…' if activeJob.status == 'cancelling' else '停止查重' }}</button>
+        </form>
+        </div>
+        <p class="cc-muted">每次点击只执行一次任务，结束后不会自动重跑。重新选择题目、方式和提交范围后，点击「重新查重」即可应用；进行中的任务可先停止。</p>
+        <p class="cc-warning" data-cc-error role="alert" hidden></p>
+        <div data-cc-region="status" aria-live="polite">
+        {% if job %}
+        <div class="cc-job">
+          <strong>{{ {'queued':'排队中', 'running':'正在分析', 'cancelling':'正在停止', 'cancelled':'已停止', 'complete':'查重完成', 'partial':'部分完成', 'failed':'查重失败'}[job.status] }}</strong>
+          <span>{{ job.phase }}</span>
+          {% if job.status == 'partial' or job.status == 'failed' %}<p class="cc-warning">本次没有完成全部代码检查，已有结果仅覆盖成功分析的部分。</p>{% endif %}
+          {% if job.status == 'cancelled' or job.status == 'cancelling' %}<p class="cc-warning">本次查重已请求停止，保留已生成的结果；这些结果仅覆盖停止前完成的比较。</p>{% endif %}
+          <div class="cc-stats">
+            <span>读取 <b>{{ job.total }}</b> 份提交</span>
+            <span>成功分析 <b>{{ job.compared }}</b> 份</span>
+            <span>未读取 <b>{{ job.skipped }}</b> 份</span>
+            <span>选手配对 <b>{{ job.resultCount }}</b> 组</span>
+          </div>
+          <p class="cc-muted">本次范围：{{ '全部比赛题目' if job.pids.length == tdoc.pids.length else (job.pids.length ~ ' 道题') }} · {{ '仅已通过（AC）提交' if job.submissionScope == 'accepted' else '所有提交' }} · {{ {'9':'标准', '5':'高灵敏度', '15':'低灵敏度'}[job.minTokens] }}。任务创建于 {{ datetimeSpan(job.createdAt)|safe }}，之后的新提交可通过重新查重纳入。</p>
+          {% if job.engine == 'Syntax tokens 1.1.0 (variables only)' %}<p class="cc-warning">这是将 C 与 C++ 分别查重的旧报告。点击「重新查重」后生成 C/C++ 合并报告。</p>{% endif %}
+          {% if job.engine == 'JPlag 6.2.0' %}<p class="cc-warning">这是旧版结构查重报告。点击「重新查重」后，才会按仅归一化变量名的新规则计算。</p>{% endif %}
+          {% if job.warnings.length %}
+          <details class="cc-warning"><summary>查看未分析的代码与原因（{{ job.warnings.length }} 项）</summary><ul>{% for warning in job.warnings %}<li>{{ warning }}</li>{% endfor %}</ul></details>
+          {% endif %}
+        </div>
+        {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="section" data-cc-region="results">
+      <div class="section__header"><h2 class="section__title">查重结果 <span class="cc-muted">{{ count }} 组</span></h2></div>
+      <div class="section__body">
+        <form method="get" action="{{ codeCheckUrl }}" class="cc-result-filter" data-cc-filter>
+          {% if job %}<input type="hidden" name="jobId" value="{{ job._id }}">{% endif %}
+          <input type="hidden" name="level" value="{{ level }}">
+          <label>结果题目
+            <select name="pid">
+              <option value="">全部题目</option>
+              {% for problemId in tdoc.pids %}<option value="{{ problemId }}" {% if pid == problemId %}selected{% endif %}>{{ pdict[problemId].title if pdict[problemId] else ('题目 ' ~ problemId) }}</option>{% endfor %}
+            </select>
+          </label>
+          <button type="submit" class="rounded button">筛选</button>
+        </form>
+        <nav class="cc-filters" aria-label="重复度筛选">
+          {% for value, text in {'all':'全部', 'high':'红色 · 高', 'medium':'黄色 · 中', 'low':'绿色 · 低'} %}
+          <a class="{{ 'is-active' if level == value else '' }}" data-cc-view href="{{ url('contest_code_check', tid=tdoc.docId, query={jobId:job._id, level:value, pid:pid}) if job else codeCheckUrl }}">{{ text }}</a>
+          {% endfor %}
+        </nav>
+      </div>
+      {% if rows.length %}
+      <div class="cc-table-scroll">
+        <table class="data-table cc-results">
+          <thead><tr><th>题目</th><th>选手 A</th><th>选手 B</th><th>语言</th><th>重复度</th><th>详情</th></tr></thead>
+          <tbody>{% for item in rows %}
+            <tr class="cc-row-{{ severity(item.similarity) }}">
+              <td><a href="{{ url('problem_detail', pid=item.pid) }}" data-no-instant>{{ pdict[item.pid].title if pdict[item.pid] else item.pid }}</a></td>
+              <td><a href="{{ url('user_detail', uid=item.firstUid) }}" data-no-instant>{{ udict[item.firstUid].uname if udict[item.firstUid] else ('UID ' ~ item.firstUid) }}</a></td>
+              <td><a href="{{ url('user_detail', uid=item.secondUid) }}" data-no-instant>{{ udict[item.secondUid].uname if udict[item.secondUid] else ('UID ' ~ item.secondUid) }}</a></td>
+              <td>{{ languageLabel(item.language) }}</td>
+              <td><span class="cc-badge cc-{{ severity(item.similarity) }}">{{ percent(item.similarity) }}%</span><div class="cc-meter"><span class="cc-fill-{{ severity(item.similarity) }}" style="width:{{ percent(item.similarity) }}%"></span></div></td>
+              <td><a href="{{ url('contest_code_check_detail', tid=tdoc.docId, pairId=item._id) }}" data-no-instant>查看对比 →</a></td>
+            </tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="section__body cc-empty">{{ '尚未开始查重，点击上方按钮生成结果。' if not job else ('正在分析，结果会自动更新。' if job.status == 'queued' or job.status == 'running' else '当前筛选下没有可比较的选手配对。请查看提交数量及未分析原因。') }}</div>
+      {% endif %}
+      {% if job and pageCount > 1 %}
+      <div class="section__body cc-pagination">
+        {% if page > 1 %}<a data-cc-view href="{{ url('contest_code_check', tid=tdoc.docId, query={jobId:job._id, level:level, page:page-1, pid:pid}) }}">← 上一页</a>{% endif %}
+        <span>{{ page }} / {{ pageCount }}</span>
+        {% if page < pageCount %}<a data-cc-view href="{{ url('contest_code_check', tid=tdoc.docId, query={jobId:job._id, level:level, page:page+1, pid:pid}) }}">下一页 →</a>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <div data-cc-region="history">
+    {% if history.length > 1 %}
+    <div class="section"><div class="section__header"><h2 class="section__title">最近查重</h2></div><div class="section__body cc-history">
+      {% for item in history %}<a data-cc-view href="{{ url('contest_code_check', tid=tdoc.docId, query={jobId:item._id, pid:pid}) }}">{{ datetimeSpan(item.createdAt)|safe }} · {{ {'queued':'排队中', 'running':'正在分析', 'cancelling':'正在停止', 'cancelled':'已停止', 'complete':'完成', 'partial':'部分完成', 'failed':'失败'}[item.status] }}</a>{% endfor %}
+    </div></div>
+    {% endif %}
+    </div>
+  </div>
+  <div class="medium-3 columns">{% include 'partials/contest_sidebar_management.html' %}</div>
+</div>
+{% endblock %}

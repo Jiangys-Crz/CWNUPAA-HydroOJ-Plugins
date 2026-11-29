@@ -1,0 +1,193 @@
+{% extends "layout/basic.html" %}
+{% block content %}
+<div class="row">
+  <div class="medium-9 columns">
+    <div class="section">
+      <div class="section__body">
+        <form method="post">
+          {{ form.form_text({
+              columns:12,
+              label:'Title',
+              name:'title',
+              placeholder:_('title'),
+              value:tdoc['title']|default(''),
+              autofocus:true
+          }) }}
+          <div class="row">
+            {{ form.form_text({
+                columns:3,
+                label:'Begin Date',
+                name:'beginAtDate',
+                placeholder:'YYYY-mm-dd',
+                value:dateBeginText,
+                date:true,
+                row:false
+            }) }}
+            {{ form.form_text({
+                columns:2,
+                label:'Begin Time',
+                name:'beginAtTime',
+                placeholder:'HH:MM',
+                value:timeBeginText,
+                time:true,
+                row:false
+            }) }}
+            {{ form.form_text({
+                columns:3,
+                label:'End Date',
+                name:'penaltySinceDate',
+                placeholder:'YYYY-mm-dd',
+                value:datePenaltyText,
+                date:true,
+                row:false
+            }) }}
+            {{ form.form_text({
+                columns:2,
+                label:'End Time',
+                name:'penaltySinceTime',
+                placeholder:'HH:MM',
+                value:timePenaltyText,
+                time:true,
+                row:false
+            }) }}
+            {{ form.form_text({
+                row:false,
+                last_column:true,
+                columns:2,
+                label:'Extension (days)',
+                name:'extensionDays',
+                value:extensionDays
+            }) }}
+          </div>
+          <div class="row">
+            {{ form.form_text({
+                row:false,
+                columns:6,
+                label:'Assign',
+                name:'assign',
+                placeholder:_('Group / UID'),
+                value:tdoc.assign|default('')
+            }) }}
+            {{ form.form_text({
+                row:false,
+                last_column:true,
+                columns:6,
+                label:'Homework Maintainer',
+                name:'maintainer',
+                help_text:_('Allow to maintain this {0}').format(_('homework')),
+                value:tdoc.maintainer|default('')
+            }) }}
+          </div>
+          <div class="row"><div class="columns">
+            <label>
+              {{ _('Extension Score Penalty') }}
+              <textarea name="penaltyRules" class="monospace textbox" data-yaml>{% if tdoc %}{{ penaltyRules }}{% else %}{% include 'partials/homework_default_penalty_rules.yaml' %}{% endif %}</textarea>
+            </label>
+          </div></div>
+          {{ form.form_text({
+              columns:null,
+              label:'Problems',
+              name:'pids',
+              value:pids
+          }) }}
+          {{ form.form_textarea({
+              columns:null,
+              label:'Content',
+              name:'content',
+              value:tdoc['content']|default(''),
+              markdown:true
+          }) }}
+          {{ form.form_text({
+              columns:12,
+              label:'Submission language limit',
+              name:'langs',
+              value:tdoc.langs|default(''),
+              placeholder:_("Seperated with ','"),
+              row:true
+          }) }}
+          <div style="padding-top: 0" class="section__header">
+            <h2 class="section__title">{{ _('成绩展示设置') }}</h2>
+          </div>
+          <p class="help-text" style="padding: 0 1rem 1rem 1rem;">
+            {{ _('以下设置仅影响普通参与者，管理员始终可见完整成绩（可在成绩表页面切换“查看最终排行榜”预览选手视图）。') }}
+          </p>
+          <div class="row">
+            {{ form.form_checkbox({
+                columns:4,
+                label:'展示成绩',
+                name:'showScore',
+                placeholder:_('在提交列表、提交详情、题目列表与成绩表中展示得分与判题结果'),
+                help_text:_('勾选后，所有题目（含客观题）的得分与判题结果（AC/WA 等）在提交列表、提交详情、题目列表与成绩表中均正常显示；关闭后以上内容均不显示，状态显示“已提交”。'),
+                value:tdoc.showScore|default(true),
+                row:false
+            }) }}
+            {{ form.form_checkbox({
+                columns:4,
+                label:'客观题显示成绩',
+                name:'showObjectiveScore',
+                placeholder:_('在提交列表、提交详情、题目列表与成绩表中展示客观题得分'),
+                help_text:_('关闭后，客观题（选择题/判断题/填空题等）的得分与判题结果在提交列表、提交详情、题目列表与成绩表中均不显示，成绩表的总成绩同步扣除客观题得分，并在成绩表页面给出提示。编程题等其余题目不受影响。比赛与作业均适用。'),
+                value:tdoc.showObjectiveScore|default(true),
+                last_column:true,
+                row:false
+            }) }}
+          </div>
+          <div class="row">
+            {{ form.form_checkbox({
+                columns:4,
+                label:'自动隐藏题目',
+                name:'autoHide',
+                placeholder:_('作业期间自动隐藏题目，作业结束后自动显示'),
+                help_text:_('开启后，作业未结束时题目将被隐藏（学生看不到题目、也无法直接访问），作业结束后（延迟日期后）自动恢复显示。仅拥有题目编辑权限的管理员可设置。'),
+                value:handler.user.hasPerm(perm.PERM_EDIT_PROBLEM) and (tdoc.autoHide|default(false)),
+                disabled:not handler.user.hasPerm(perm.PERM_EDIT_PROBLEM),
+                row:false
+            }) }}
+          </div>
+          {% if handler.user.hasPriv(PRIV.PRIV_ADMIN|default(1)) or (tdoc and handler.user.own(tdoc)) or handler.user.hasPerm(perm.PERM_EDIT_HOMEWORK) or handler.user.hasPerm(perm.PERM_EDIT_HOMEWORK_SELF) %}
+          <div style="padding-top: 0" class="section__header">
+            <h2 class="section__title">{{ _('题目分数设置') }}</h2>
+          </div>
+          <p class="help-text" style="padding: 0 1rem 1rem 1rem;">
+            {{ _('为每道题设置权重分数（默认 100）：成绩表与成绩统计中，该题得分按 分数/100 折算（如设为 30，则该题得分按 30% 计入）。仅超级管理员与拥有编辑作业权限的用户可设置。') }}
+          </p>
+          <div class="row">
+            {% for pid in pids.split(',')|select %}
+              <label style="display: inline-flex; align-items: center; margin: 0 1.5em 0.5em 0; padding: 0 1rem;">
+                <span style="margin-right: 0.4em;">{{ utils.getAlphabeticId(loop.index0) }}.</span>
+                <input class="textbox" type="number" step="1" min="1" name="score_{{ pid }}" value="{{ (tdoc.score[pid]|default(100)) if tdoc else 100 }}" style="width: 5em;">
+              </label>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <div class="row"><div class="columns">
+          {% if page_name == 'homework_edit' %}
+            <button name="operation" value="update" type="submit" class="rounded primary button">
+              {{ _('Update') }}
+            </button>
+            <button name="operation" value="update" type="submit" formaction="{{ url('homework_create') }}" class="rounded button">
+              {{ _('Clone') }}
+            </button>
+            {% if handler.user.own(tdoc) or handler.user.hasPerm(perm.PERM_EDIT_HOMEWORK) %}
+              <button name="operation" value="delete" type="submit" class="rounded button">
+                {{ _('Delete') }}
+              </button>
+            {% endif %}
+          {% else %}
+            <button name="operation" value="update" type="submit" class="rounded primary button">
+              {{ _('Create') }}
+            </button>
+          {% endif %}
+            <button type="button" class="rounded button" onclick="window.history.go(-1)">
+              {{ _('Cancel') }}
+            </button>
+          </div></div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="medium-3 columns">
+    {% include 'components/md_hint.html' %}
+  </div>
+</div>
+{% endblock %}
