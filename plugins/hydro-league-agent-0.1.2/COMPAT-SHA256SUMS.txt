@@ -1,0 +1,1 @@
+07b173312702e327ff90d935b9e3bdb410e0a8fd9dc4805135286ea5148e2554  hydro-league-agent-v0.1.2-hydro5.1.0-compat.patch

@@ -1,0 +1,117 @@
+--- a/src/config.ts
++++ b/src/config.ts
+@@ -1,4 +1,4 @@
+-import Schema from 'schemastery';
++import { Schema } from 'hydrooj';
+ import type { AgentConfig, BoardView, ContestBindingConfig } from './types.js';
+
+ export const DEFAULT_CENTER_URL = 'http://127.0.0.1:3000';
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -18,7 +18,7 @@
+     objectId: (value) => new ObjectId(value),
+     types: Types,
+     hiddenScoreboardPermission: PERM.PERM_VIEW_CONTEST_HIDDEN_SCOREBOARD,
+-    hydroVersion: '5.0.0-beta.9',
++    hydroVersion: require('hydrooj/package.json').version,
+   });
+ }
+
+--- a/src/shims/hydrooj.d.ts
++++ b/src/shims/hydrooj.d.ts
+@@ -20,3 +20,5 @@
+   String: unknown;
+   Boolean: unknown;
+ };
++
++export { default as Schema } from 'schemastery';
+--- a/dist/config.js
++++ b/dist/config.js
+@@ -1,34 +1,31 @@
+ "use strict";
+-var __importDefault = (this && this.__importDefault) || function (mod) {
+-    return (mod && mod.__esModule) ? mod : { "default": mod };
+-};
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.hubPaths = exports.DEFAULT_CONFIG = exports.Config = exports.DEFAULT_CENTER_URL = void 0;
+ exports.normalizeConfig = normalizeConfig;
+ exports.findBinding = findBinding;
+-const schemastery_1 = __importDefault(require("schemastery"));
++const hydrooj_1 = require("hydrooj");
+ exports.DEFAULT_CENTER_URL = 'http://127.0.0.1:3000';
+-exports.Config = schemastery_1.default.object({
+-    enabled: schemastery_1.default.boolean().default(false).description('Enable league synchronization'),
+-    centerUrl: schemastery_1.default.string().default(exports.DEFAULT_CENTER_URL).description('League hub base URL').role('url'),
+-    allowInsecureHttp: schemastery_1.default.boolean().default(false).description('Allow plain HTTP for non-loopback hubs'),
+-    leagueId: schemastery_1.default.string().default('').description('Global league ID'),
+-    siteId: schemastery_1.default.string().default('').description('School site ID'),
+-    sharedSecret: schemastery_1.default.string().default('').description('Site HMAC secret (at least 32 UTF-8 bytes)').role('password'),
++exports.Config = hydrooj_1.Schema.object({
++    enabled: hydrooj_1.Schema.boolean().default(false).description('Enable league synchronization'),
++    centerUrl: hydrooj_1.Schema.string().default(exports.DEFAULT_CENTER_URL).description('League hub base URL').role('url'),
++    allowInsecureHttp: hydrooj_1.Schema.boolean().default(false).description('Allow plain HTTP for non-loopback hubs'),
++    leagueId: hydrooj_1.Schema.string().default('').description('Global league ID'),
++    siteId: hydrooj_1.Schema.string().default('').description('School site ID'),
++    sharedSecret: hydrooj_1.Schema.string().default('').description('Site HMAC secret (at least 32 UTF-8 bytes)').role('password'),
+     // Hydro beta.9 resolves addon schemas twice. Its second pass receives a
+     // settings Proxy that rejects Array.prototype's constructor lookup.
+-    contests: schemastery_1.default.any().default([]).description('Hydro contest bindings array'),
+-    batchSize: schemastery_1.default.number().step(1).min(1).max(500).default(100).description('Maximum events per upload'),
+-    flushIntervalMs: schemastery_1.default.number().step(100).min(500).default(2000).description('Outbox flush interval'),
+-    heartbeatIntervalMs: schemastery_1.default.number().step(1000).min(5000).default(15000).description('Heartbeat interval'),
+-    reconciliationIntervalMs: schemastery_1.default.number().step(1000).min(30000).default(300000).description('Full reconciliation interval'),
+-    requestTimeoutMs: schemastery_1.default.number().step(100).min(1000).default(10000).description('Hub request timeout'),
+-    retryBaseMs: schemastery_1.default.number().step(100).min(500).default(1000).description('Initial retry delay'),
+-    retryMaxMs: schemastery_1.default.number().step(1000).min(5000).default(300000).description('Maximum retry delay'),
+-    leaseMs: schemastery_1.default.number().step(1000).min(5000).default(30000).description('Outbox delivery lease'),
+-    cacheTtlMs: schemastery_1.default.number().step(100).min(0).default(3000).description('Remote board cache TTL'),
+-    cacheMaxStaleMs: schemastery_1.default.number().step(1000).min(0).default(300000).description('Maximum stale board age'),
+-    sourceUrl: schemastery_1.default.string().default('/hydro-league-agent-source.zip').description('AGPL corresponding source URL'),
++    contests: hydrooj_1.Schema.any().default([]).description('Hydro contest bindings array'),
++    batchSize: hydrooj_1.Schema.number().step(1).min(1).max(500).default(100).description('Maximum events per upload'),
++    flushIntervalMs: hydrooj_1.Schema.number().step(100).min(500).default(2000).description('Outbox flush interval'),
++    heartbeatIntervalMs: hydrooj_1.Schema.number().step(1000).min(5000).default(15000).description('Heartbeat interval'),
++    reconciliationIntervalMs: hydrooj_1.Schema.number().step(1000).min(30000).default(300000).description('Full reconciliation interval'),
++    requestTimeoutMs: hydrooj_1.Schema.number().step(100).min(1000).default(10000).description('Hub request timeout'),
++    retryBaseMs: hydrooj_1.Schema.number().step(100).min(500).default(1000).description('Initial retry delay'),
++    retryMaxMs: hydrooj_1.Schema.number().step(1000).min(5000).default(300000).description('Maximum retry delay'),
++    leaseMs: hydrooj_1.Schema.number().step(1000).min(5000).default(30000).description('Outbox delivery lease'),
++    cacheTtlMs: hydrooj_1.Schema.number().step(100).min(0).default(3000).description('Remote board cache TTL'),
++    cacheMaxStaleMs: hydrooj_1.Schema.number().step(1000).min(0).default(300000).description('Maximum stale board age'),
++    sourceUrl: hydrooj_1.Schema.string().default('/hydro-league-agent-source.zip').description('AGPL corresponding source URL'),
+ }).description('Hydro League Agent');
+ exports.DEFAULT_CONFIG = {
+     enabled: false,
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -28,7 +28,7 @@
+         objectId: (value) => new hydrooj_1.ObjectId(value),
+         types: hydrooj_1.Types,
+         hiddenScoreboardPermission: hydrooj_1.PERM.PERM_VIEW_CONTEST_HIDDEN_SCOREBOARD,
+-        hydroVersion: '5.0.0-beta.9',
++        hydroVersion: require('hydrooj/package.json').version,
+     });
+ }
+ __exportStar(require("./cache.js"), exports);
+--- a/package.json
++++ b/package.json
+@@ -44,7 +44,7 @@
+     "node": ">=22.0.0"
+   },
+   "peerDependencies": {
+-    "hydrooj": "5.0.0-beta.9"
++    "hydrooj": "5.1.0"
+   },
+   "peerDependenciesMeta": {
+     "hydrooj": {
+--- a/npm-shrinkwrap.json
++++ b/npm-shrinkwrap.json
+@@ -26,7 +26,7 @@
+         "node": ">=22.0.0"
+       },
+       "peerDependencies": {
+-        "hydrooj": "5.0.0-beta.9"
++        "hydrooj": "5.1.0"
+       },
+       "peerDependenciesMeta": {
+         "hydrooj": {
