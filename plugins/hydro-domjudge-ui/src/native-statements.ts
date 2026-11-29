@@ -21,10 +21,21 @@ export async function editableProblems(h: ContestEditHandler) {
     });
 }
 
+async function reloadProblem(p: ProblemDoc) {
+    return await ProblemModel.get(
+        p.domainId,
+        p.docId,
+        ['docId', 'domainId', 'reference', 'additional_file', 'content', 'html'],
+        true,
+    );
+}
+
 export async function removeUnusedStatementFile(p: ProblemDoc, filename: string, operator: number) {
-    const entries = await ProblemModel.getStatements(p);
+    const current = await reloadProblem(p);
+    if (!current) return;
+    const entries = await ProblemModel.getStatements(current);
     if (!entries.some((s) => s.file === filename || s.content?.includes(filename))) {
-        await ProblemModel.delAdditionalFile(p.domainId, p.docId, filename, operator);
+        await ProblemModel.delAdditionalFile(current.domainId, current.docId, filename, operator);
     }
 }
 
@@ -61,10 +72,12 @@ export async function installStatements(
     } catch (error) {
         try {
             for (const { p, previous } of changed.reverse()) {
-                const current = await ProblemModel.getStatements(p);
+                const fresh = await reloadProblem(p);
+                if (!fresh) continue;
+                const current = await ProblemModel.getStatements(fresh);
                 if (!current.some((s) => s.file === filename)) continue;
                 const keep = current.filter((s) => s.file !== filename);
-                await ProblemModel.setStatements(p.domainId, p.docId, [
+                await ProblemModel.setStatements(fresh.domainId, fresh.docId, [
                     ...keep, ...previous.filter((s) => !keep.some((kept) => kept.name === s.name)),
                 ]);
             }

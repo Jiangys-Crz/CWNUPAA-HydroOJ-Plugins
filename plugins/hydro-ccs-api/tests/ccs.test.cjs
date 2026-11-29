@@ -1196,3 +1196,36 @@ test('broadcast freeze boundary aligns with hydro-domjudge-ui when installed', a
         if (prevAddons === undefined) delete global.addons; else global.addons = prevAddons;
     }
 });
+
+test('re-locking a contest mid-replay masks undelivered broadcast judgements and runs immediately', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: +at(2000) });
+    const f = fixture();
+    f.contest.unlocked = true;
+    f.records[1].testCases = [testCase(1)];
+    // Bootstrap unfrozen history so both pre-freeze and post-freeze judgements/runs are committed.
+    const initial = await readFeed(f, false);
+    assert.equal(initial.find(e => e.type === 'judgements' && e.id === `hydro-${oid(1900)}`).data.judgement_type_id, 'AC');
+    assert.ok(initial.some(e => e.type === 'runs' && e.data?.judgement_id === `hydro-${oid(1900)}`));
+
+    // Open a slow broadcast replay while still unlocked, read the first NDJSON line, then re-lock.
+    const handler = await f.get('event-feed', false, { stream: 'false' });
+    const iter = handler.response.body[Symbol.asyncIterator]();
+    const first = await iter.next();
+    assert.equal(first.done, false);
+    assert.equal(JSON.parse(first.value).type, 'contest');
+
+    // Re-lock mid-replay before draining remaining history.
+    f.contest.unlocked = false;
+    const rest = [];
+    for await (const line of { [Symbol.asyncIterator]: () => iter }) {
+        if (line.trim()) rest.push(JSON.parse(line));
+    }
+    const lateJudgements = rest.filter(e => e.type === 'judgements' && e.id === `hydro-${oid(1900)}`);
+    assert.ok(lateJudgements.length > 0);
+    assert.ok(lateJudgements.every(e => e.data.judgement_type_id === null), 'post-freeze judgement must be masked after mid-replay re-lock');
+    const lateRuns = rest.filter(e => e.type === 'runs' && e.id.startsWith(`hydro-${oid(1900)}-run-`));
+    assert.ok(lateRuns.length > 0);
+    assert.ok(lateRuns.every(e => e.data === null), 'post-freeze runs must be deleted after mid-replay re-lock');
+    assert.equal(rest.find(e => e.type === 'judgements' && e.id === `hydro-${oid(100)}`).data.judgement_type_id, 'AC');
+    f.dispose();
+});

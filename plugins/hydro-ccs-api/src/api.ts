@@ -195,11 +195,14 @@ export function registerCcsApi(ctx: Context) {
                         try {
                             do {
                                 if (self.authenticate(domainId, contestId) !== visibility) throw new CcsError(403, 'CCS authorization changed');
-                                const contest = await getCcsContest(domainId, tid);
-                                const lockAt = visibility === 'broadcast' && !contest.unlocked ? freezeCutoff(contest.lockAt) : null;
-                                let authCounter = 0;
+                                let contest = await getCcsContest(domainId, tid);
+                                let lockAt = visibility === 'broadcast' && !contest.unlocked ? freezeCutoff(contest.lockAt) : null;
                                 for await (const event of store.events(scope, token, through)) {
-                                    if ((authCounter++ & 255) === 0) self.authenticate(domainId, contestId);
+                                    if (self.authenticate(domainId, contestId) !== visibility) throw new CcsError(403, 'CCS authorization changed');
+                                    if (visibility === 'broadcast' && event.data && ['judgements', 'runs'].includes(event.type)) {
+                                        contest = await getCcsContest(domainId, tid);
+                                        lockAt = !contest.unlocked ? freezeCutoff(contest.lockAt) : null;
+                                    }
                                     token = event.token!;
                                     yield `${JSON.stringify(maskBroadcastEvent(event, lockAt))}\n`;
                                 }
@@ -207,11 +210,11 @@ export function registerCcsApi(ctx: Context) {
                                 yield '\n'; // heartbeat, also flushes headers for an empty contest
                                 await waitForChange(scope, through, cancellation.signal);
                                 if (cancellation.signal.aborted) break;
-                                self.authenticate(domainId, contestId);
+                                if (self.authenticate(domainId, contestId) !== visibility) throw new CcsError(403, 'CCS authorization changed');
                                 through = (await refresh(domainId, tid, visibility)).revision;
                             } while (!cancellation.signal.aborted);
                         } catch { if (!cancellation.signal.aborted) throw new Error('CCS stream interrupted; reconnect with the last token'); }
-                    })());
+                    })(), { highWaterMark: 0 });
                     if (disposed) { body.destroy(); throw new CcsError(503, 'CCS plugin is shutting down'); }
                     streams.set(body, cancellation);
                     body.once('close', () => { streams.delete(body); cancellation.abort(); });
@@ -275,7 +278,7 @@ export function registerCcsApi(ctx: Context) {
                 ? 'broadcast' : 'admin';
             const scope = scopeFor(domainId, contestId, visibility);
             const current = await refresh(domainId, tid, visibility);
-            const lockAt = visibility === 'broadcast' && !contest.unlocked ? freezeCutoff(contest.lockAt) : null;
+            let lockAt = visibility === 'broadcast' && !contest.unlocked ? freezeCutoff(contest.lockAt) : null;
             const filename = `event-feed-${contestId}${visibility === 'broadcast' ? '-frozen' : ''}.ndjson`;
             this.response.template = undefined;
             this.response.type = 'application/x-ndjson';
@@ -286,9 +289,13 @@ export function registerCcsApi(ctx: Context) {
             this.response.addHeader('X-Accel-Buffering', 'no');
             const body = Readable.from((async function* () {
                 for await (const event of store.events(scope, null, current.revision)) {
+                    if (visibility === 'broadcast' && event.data && ['judgements', 'runs'].includes(event.type)) {
+                        const latest = await getCcsContest(domainId, tid);
+                        lockAt = !latest.unlocked ? freezeCutoff(latest.lockAt) : null;
+                    }
                     yield `${JSON.stringify(maskBroadcastEvent(event, lockAt))}\n`;
                 }
-            })());
+            })(), { highWaterMark: 0 });
             if (disposed) { body.destroy(); throw new ForbiddenError('CCS 服务正在重启，请稍后重试'); }
             this.response.body = body;
         }

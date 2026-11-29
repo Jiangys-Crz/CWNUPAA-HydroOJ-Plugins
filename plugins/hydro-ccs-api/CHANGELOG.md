@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Add contest-admin Event Feed download route `GET /contest/:tid/event-feed` (unfrozen by default, or `?view=broadcast` / `?frozen=1` for frozen broadcast view).
-- Batch Mongo chunk reads (`commits.limit(500)` + `chunks`), coalesce burst `record/change` refreshes with a 500ms debounce while keeping immediate `record/judge` updates, and throttle per-event auth checks while preserving per-event resumable tokens on `?stream=false`.
+- Batch Mongo chunk reads (`commits.limit(500)` + `chunks`), coalesce burst `record/change` refreshes with a 500ms debounce while keeping immediate `record/judge` updates, preserve per-event resumable tokens on `?stream=false`, and revalidate broadcast freeze policy live during history replay.
 - Short-circuit `scope.initial` rank annotations in `diffCcsState` to avoid quadratic standings recalculations when bootstrapping large contests.
 - Align the broadcast freeze cutoff (`>= lockAt`) with `hydro-domjudge-ui` and `trccpc-cloud` when either plugin is installed, while preserving native Hydro's `> lockAt` boundary standalone.
 - Allow scoreboard addons to supply groups through `hydro-ccs-api/groups`, reusing their own school/cohort rules without duplicate account lists. Validate provider output and preserve native participation status, history and resume tokens on errors.
