@@ -1,0 +1,7 @@
+{% extends "layout/basic.html" %}
+{% block content %}
+<div class="row"><section class="columns"><h1>Submissions for problem {{ p.letter }} · {{ p.title }}</h1>
+  {% include "domjudge/run_table.html" %}
+  <p><a href="{{ boardUrl }}">Scoreboard</a></p>
+</section></div>
+{% endblock %}

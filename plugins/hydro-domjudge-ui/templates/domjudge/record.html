@@ -1,0 +1,24 @@
+{% extends "domjudge/base.html" %}
+{% block title %}Submission{% endblock %}
+{% block content %}
+{% set v = dj.verdict(rdoc.status) %}
+<article class="dj-reading">
+  <h1>Submission</h1>
+  <div data-refresh="{{ 12000 if v.state == 'pending' and not rev else 0 }}" aria-live="polite"
+    {% if v.state == 'pending' and not rev %}{{ ui.recordFeed('record-detail-conn', {domainId: tdoc.domainId, rid: rdoc._id}) }}{% endif %}>
+    <dl class="dj-meta">
+      <dt>Result</dt><dd>{{ ui.status(v, none if rev else rdoc._id) }}</dd>
+      {% if pdoc %}<dt>Problem</dt><dd><a href="{{ url('problem_detail', pid=pdoc.docId, query={tid:tid}) }}">{{ ui.badge(dj.problems[tdoc.pids.indexOf(pdoc.docId)]) }} {{ pdoc.title }}</a></dd>{% endif %}
+      <dt>Language</dt><dd>{{ dj.lang(rdoc.lang) }}</dd><dt>Time submitted</dt><dd>{{ dj.elapsed(rdoc._id) }}</dd>
+      {% if rdoc.time is number %}<dt>Run time</dt><dd>{{ rdoc.time }} ms</dd>{% endif %}
+    </dl>
+    {% if rdoc.compilerTexts.length %}<h2>Compiler output</h2><pre>{{ rdoc.compilerTexts|join('\n') }}</pre>{% endif %}
+    {% if rdoc.judgeTexts.length %}<h2>Judge output</h2><pre>{{ formatJudgeTexts(rdoc.judgeTexts) }}</pre>{% endif %}
+  </div>
+  {% if rdoc.code or rdoc.files.code %}<details class="dj-source"><summary>Source code</summary>
+    <p><a href="{{ url('record_detail', rid=rdoc._id, query={download:'true'}) }}" download>Download source</a></p>
+    {% if rdoc.code %}<pre><code>{{ rdoc.code }}</code></pre>{% endif %}
+  </details>{% endif %}
+  <a class="dj-secondary" href="{{ home }}">Back to team home</a>
+</article>
+{% endblock %}

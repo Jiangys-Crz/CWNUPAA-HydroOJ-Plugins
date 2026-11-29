@@ -1,0 +1,27 @@
+{% extends "domjudge/base.html" %}
+{% macro sampleHeading(side, number) -%}
+  {% set label = 'Sample Input {0}' if side == 'input' else 'Sample Output {0}' -%}
+  <h2>{{ handler.ctx.i18n.translate(label, [activeLang or preferredLang]).format(number) }}</h2>
+{%- endmacro %}
+{% block title %}{{ pdoc.title }}{% endblock %}
+{% block content %}
+{% set p = dj.problems[tdoc.pids.indexOf(pdoc.docId)] %}
+{% set statementQuery = {tid:tid, dj:'preview'} if dj.inlinePreview else {tid:tid} %}
+<article class="dj-reading">
+  {% if not dj.inlinePreview %}<header class="dj-title-row"><h1>{{ ui.badge(p) }} {{ pdoc.title }}</h1>
+  {% if dj.canSubmit %}<a class="dj-success" data-upload-link="problem" href="{{ url('problem_submit', pid=p.pid, query={tid:tid}) }}">{{ ui.icon('CloudUploadAlt') }}Submit</a>{% endif %}
+  </header>{% endif %}
+  {% if stmtLangs.length > 1 %}<nav class="dj-tabs" aria-label="Statement language">{% for lang in stmtLangs %}<a href="{{ url('problem_detail', pid=p.pid, query={lang:lang}|assign(statementQuery)) }}"{% if activeLang == lang %} aria-current="page"{% endif %}>{{ handler.ctx.i18n.get('__langname', lang) or lang }}</a>{% endfor %}</nav>{% endif %}
+  {% if stmtFiles.length > 1 %}<nav class="dj-tabs" aria-label="Statement files">{% for f in stmtFiles %}<a href="{{ url('problem_detail', pid=p.pid, query={lang:activeLang or '', file:f}|assign(statementQuery)) }}">{{ f }}</a>{% endfor %}</nav>{% endif %}
+  {% if statements.length or pdoc.content %}
+    {% set rendered = statements|statementRender(preferredLang, handler.request.query.file, pdoc, tid) %}
+    <div class="typo richmedia">{{ dj.withSampleHeadings(rendered, sampleHeading)|safe }}</div>
+  {% else %}<p class="dj-no-problems">The statement has not been published yet.</p>{% endif %}
+  {% if dj.attachments.length %}
+    {% if dj.inlinePreview %}<details class="dj-preview-files"><summary>Problem files</summary>{% else %}<h2>Problem files</h2>{% endif %}
+    <ul>{% for f in dj.attachments %}
+    <li><a href="{{ url('problem_file_download', pid=p.pid, filename=f.name, query=({tid:tid,noDisposition:1} if f.name.toLowerCase().endsWith('.pdf') else {tid:tid})) }}">{{ f.name }}</a></li>
+    {% endfor %}</ul>{% if dj.inlinePreview %}</details>{% endif %}
+  {% endif %}
+</article>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "domjudge/base.html" %}
+{% block title %}Contest information{% endblock %}
+{% block content %}
+<section class="dj-reading">
+  <header class="dj-welcome"><h1>Welcome team {{ dj.teamName }}!</h1>
+    <p>{{ tdoc.title }}</p>
+    {% if djEligibility %}<p>名单资格 · 联赛参评 {{ '是' if djEligibility.league else '否' }} · 校内参评 {{ '是' if djEligibility.school else '否' }}</p>{% endif %}
+    <p>{{ _('Start at') }} {{ datetimeSpan(tdoc.beginAt, false)|safe }} · {{ _('End at') }} {{ datetimeSpan(tdoc.endAt, false)|safe }}</p>
+  </header>
+  <div class="typo">{{ tdoc.content|markdown|safe }}</div>
+  {% if files.length %}<h2>Contest files</h2><ul>{% for f in files %}<li><a href="{{ urlForFile(f.name) }}">{{ f.name }}</a></li>{% endfor %}</ul>{% endif %}
+  {% if dj.started %}
+    {% if dj.needsStart %}<p>Your {{ tdoc.duration }}-hour contest clock starts when you enter the problemset.</p>{% endif %}
+    <a class="dj-success" href="{{ problemsUrl }}">{{ 'Start my contest' if dj.needsStart else 'Open problemset' }}</a>
+  {% else %}<p class="dj-no-submissions">The problemset opens when the contest starts.</p>{% endif %}
+</section>
+{% endblock %}

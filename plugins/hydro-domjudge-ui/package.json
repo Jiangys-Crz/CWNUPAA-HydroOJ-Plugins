@@ -1,0 +1,38 @@
+{
+  "name": "hydro-domjudge-ui",
+  "version": "0.10.4",
+  "description": "DOMjudge UI for HydroOJ contest participants",
+  "main": "index.ts",
+  "files": [
+    "index.ts",
+    "src",
+    "templates",
+    "public",
+    "locales",
+    "league/import-roster.cjs",
+    "league/prepare_roster.py",
+    "league/schools.json",
+    "compat/*.patch",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "csv-parse": "^6.2.1",
+    "htmlparser2": "^10.1.0",
+    "image-size": "^2.1.0",
+    "pdf-lib": "^1.17.1",
+    "unpdf": "^1.9.1"
+  },
+  "peerDependencies": {
+    "@hydrooj/ui-default": "^4.59.1",
+    "hydrooj": "^5.1.0"
+  },
+  "license": "MIT",
+  "bundleDependencies": [
+    "csv-parse",
+    "htmlparser2",
+    "image-size",
+    "pdf-lib",
+    "unpdf"
+  ]
+}

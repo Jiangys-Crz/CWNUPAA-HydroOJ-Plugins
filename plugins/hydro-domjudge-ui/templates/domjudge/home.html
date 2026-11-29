@@ -1,0 +1,61 @@
+{% extends "domjudge/base.html" %}
+{% block content %}
+<div class="dj-home" data-refresh="{{ 12000 if not dj.done or (dj.locked and dj.canBoard) else 0 }}"
+  {% if canViewRecord %}{{ ui.recordFeed('record-conn', {domainId: tdoc.domainId, tid: tid, uidOrName: handler.user._id, noTemplate: 1}) }}{% endif %}>
+  <h1 class="dj-sr">{{ tdoc.title }} · Team home</h1>
+  {% if dj.score %}
+  <div class="dj-score-scroll" tabindex="0" role="region" aria-label="Team score">
+    <table class="dj-team-score">
+      <caption class="dj-sr">Your team's standing</caption>
+      <thead><tr><th scope="col">rank</th><th scope="col">team</th><th scope="colgroup" colspan="2">score</th>
+        {% for p in dj.problems %}<th scope="col"><a href="{{ url('problem_detail', pid=p.pid, query={tid:tid}) }}" aria-label="Problem {{ p.letter }}">{{ ui.badge(p) }}</a></th>{% endfor %}
+      </tr></thead>
+      <tbody><tr>
+        <td class="dj-rank-place">{% if dj.canBoard %}<a href="{{ boardUrl }}"{% if dj.locked %} title="Rank hidden while the scoreboard is frozen"{% endif %}>{{ ui.medal(dj.medal) }}{{ dj.rank or '?' }}</a>{% else %}–{% endif %}</td>
+        <th scope="row" class="dj-rank-team">{{ ui.team(dj.teamName, dj.rank, dj.score.solved, dj.score.penalty, dj.unrank, school=dj.school, inlineLogo=true) }}</th>
+        <td class="dj-rank-solved" data-home-score="solved" title="Problems solved">{{ dj.score.solved }}</td><td class="dj-rank-penalty" data-home-score="penalty" title="Total penalty in minutes">{{ dj.score.penalty }}</td>
+        {% for p in dj.problems %}<td class="dj-rank-problem">{% if dj.score.cells[loop.index0] %}
+          <a href="{{ '#dj-submission-' + dj.latest[p.pid].toString() if dj.latest[p.pid] else '#dj-submissions' }}">{{ ui.cell(dj.score.cells[loop.index0], p.pid) }}</a>
+        {% endif %}</td>{% endfor %}
+      </tr></tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="dj-home-affiliation">{{ ui.logo(dj.school) }}{{ ui.category(dj.unrank) }}<strong>{{ dj.teamName }}</strong>{% if dj.school %}<span>{{ dj.school.school }}</span>{% endif %}{{ ui.medal(dj.medal) }}</p>
+  {% endif %}
+  <div class="dj-home-columns">
+    <section aria-labelledby="dj-submissions"><h2 class="dj-section-title" id="dj-submissions">Submissions</h2>
+      {% if not canViewRecord %}<p class="dj-no-submissions">{% if handler.request.query.submitted == '1' %}Submission received. {% endif %}Submission details are hidden by the contest rules.</p>
+      {% elif not rdocs.length %}<p class="dj-no-submissions">No submissions</p>
+      {% else %}<div class="dj-table-scroll"><table class="dj-data-table dj-submissions">
+        <thead><tr><th scope="col">time</th><th scope="col">problem</th><th scope="col">lang</th><th scope="col">result</th><th scope="col"><span class="dj-sr">Source code</span></th></tr></thead>
+        <tbody>{% for r in rdocs %}{% set href = url('record_detail', rid=r._id) %}{% set p = dj.problems[tdoc.pids.indexOf(r.pid)] %}
+          <tr id="dj-submission-{{ r._id }}">
+            <td><a href="{{ href }}"><time datetime="{{ r._id.getTimestamp().toISOString() }}">{{ dj.elapsed(r._id) }}</time></a></td>
+            <td><a href="{{ href }}">{{ ui.badge(p) if p else '–' }}</a></td>
+            <td><a href="{{ href }}">{{ dj.lang(r.lang) }}</a></td><td><a href="{{ href }}">{{ ui.status(dj.verdict(r.status), r._id) }}</a></td>
+            <td><a href="{{ url('record_detail', rid=r._id, query={download:'true'}) }}" download aria-label="Download source for submission {{ r._id }}" title="Download source">{{ ui.icon('FileArchive') }}</a></td>
+          </tr>
+        {% endfor %}</tbody>
+      </table></div>{% endif %}
+    </section>
+    <section aria-labelledby="clarifications">
+      <h2 class="dj-section-title" id="clarifications">Clarifications</h2>
+      {{ ui.messages(dj.clarifications.incoming, 'No clarifications.') }}
+      <h2 class="dj-section-title">Clarification Requests</h2>
+      {{ ui.messages(dj.clarifications.requests, 'No clarification request.') }}
+      {% if dj.ready and not dj.done %}<details class="dj-inline-dialog" data-dialog-title="Request clarification">
+        <summary class="dj-secondary dj-request">Request clarification</summary>
+        <div data-panel-content>
+          <form method="post" action="{{ url('contest_problemlist', tid=tid, query={dj:'home'}) }}" class="dj-submit-form">
+            <input type="hidden" name="operation" value="clarification">
+            <div class="dj-field"><label>Subject<select name="subject"><option value="0">General issue</option><option value="-1">Technical issue</option>{% for p in dj.problems %}<option value="{{ p.pid }}">Problem {{ p.letter }} – {{ p.title }}</option>{% endfor %}</select></label></div>
+            <div class="dj-field"><label>Message<textarea name="content" rows="6" required></textarea></label></div>
+            <div class="dj-form-actions"><button type="button" class="dj-secondary" data-close>Cancel</button><button type="submit" class="dj-success">Send</button></div>
+          </form>
+        </div>
+      </details>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

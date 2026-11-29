@@ -1,0 +1,16 @@
+{% extends "domjudge/base.html" %}
+{% block title %}Print{% endblock %}
+{% block content %}
+<section class="dj-reading"><h1>Print</h1>
+  {% if not dj.done and dj.started %}<form method="post" enctype="multipart/form-data" class="dj-submit-form dj-print-form">
+    <input type="hidden" name="operation" value="print">
+    <div class="dj-field"><label>File to print<input type="file" name="file" required></label></div>
+    <div class="dj-form-actions"><button type="submit" class="dj-success">{{ ui.icon('FileAlt') }}Send to print queue</button></div>
+  </form>{% else %}<p class="dj-no-submissions">The print queue is closed.</p>{% endif %}
+  {% if dj.prints.length %}<h2>Recent print requests</h2>
+    <table class="dj-data-table"><thead><tr><th>Time</th><th>File</th><th>Status</th></tr></thead><tbody>
+      {% for task in dj.prints %}<tr><td>{{ dj.elapsed(task._id) }}</td><td>{{ task.title }}</td><td>{{ task.status }}</td></tr>{% endfor %}
+    </tbody></table>
+  {% endif %}
+</section>
+{% endblock %}

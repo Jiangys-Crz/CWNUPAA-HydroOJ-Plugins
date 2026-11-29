@@ -1,0 +1,7 @@
+<form method="post" action="{{ djSwitchUrl }}" class="dj-switch">
+  <input type="hidden" name="mode" value="{{ 'hydro' if dj else 'domjudge' }}">
+  <input type="hidden" name="page" value="{{ djPage }}">
+  {% if pdoc %}<input type="hidden" name="pid" value="{{ pdoc.docId }}">{% endif %}
+  {% if rdoc %}<input type="hidden" name="rid" value="{{ rdoc._id }}">{% endif %}
+  <button type="submit" class="{{ 'contest-interface-switch' if dj else 'button rounded' }}">{% if dj %}{{ ui.icon('RightLeft') }}{% else %}<span aria-hidden="true">⇄</span>{% endif %} {{ 'Hydro UI' if dj else 'DOMjudge UI' }}</button>
+</form>

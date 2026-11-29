@@ -1,0 +1,38 @@
+{% extends "domjudge/base.html" %}
+{% block title %}Problemset{% endblock %}
+{% block content %}
+<section class="dj-problemset" data-refresh="{{ 30000 if dj.activity and (not dj.done or dj.locked) else 0 }}">
+  <header><h1>{{ tdoc.title }} problems</h1>
+    {% if tdoc.privateFiles.length or dj.samples or dj.booklet %}<div class="dj-set-downloads">
+      {% if dj.booklet %}<a class="dj-secondary" href="{{ url('domjudge_booklet', tid=tid) }}" target="dj-statement-preview" data-preview="{{ dj.booklet.filename }}" aria-haspopup="dialog" aria-label="Preview full problemset PDF">{{ ui.icon('FileAlt') }}Problemset PDF</a>{% endif %}
+      {% for f in tdoc.privateFiles %}{% set pdf = f.name.toLowerCase().endsWith('.pdf') %}<a class="dj-secondary" href="{{ url('contest_file_download', tid=tid, type='private', filename=f.name, query=({noDisposition:1} if pdf else {})) }}" {% if pdf %}target="dj-statement-preview" data-preview="{{ f.name }}" aria-haspopup="dialog"{% else %}download{% endif %}>{{ ui.icon('FileAlt' if pdf else 'FileArchive') }}{{ f.name }}</a>{% endfor %}
+      {% if dj.samples %}<a class="dj-secondary" href="{{ url('domjudge_samples', tid=tid, query=({lang:handler.request.query.lang} if handler.request.query.lang else {})) }}" download title="Download samples for all problems">{{ ui.icon('FileArchive') }}all samples</a>{% endif %}
+    </div>{% endif %}
+  </header>
+  {% if not dj.problems.length %}<p class="dj-no-problems">No problem texts available at this point.</p>{% endif %}
+  {% set statementLang = 'zh' if dj.booklet.native else handler.request.query.lang %}
+  <ul class="dj-cards">{% for p in dj.problems %}{% set config = pdict[p.pid].config %}
+    {% set href = url('problem_detail', pid=p.pid, query=({tid:tid, dj:'preview', lang:statementLang} if statementLang else {tid:tid, dj:'preview'})) %}
+    {% set preview = url('domjudge_booklet', tid=tid, query={pid:p.pid, dj:'preview'}) if dj.booklet and not dj.booklet.native else href %}
+    {% set previewTitle = p.letter + ' · ' + p.title %}
+    <li class="dj-problem-card">
+      <h2 aria-label="Problem {{ p.letter }}">{{ ui.badge(p) }}</h2>
+      <h3><a href="{{ preview }}" target="dj-statement-preview" data-preview="{{ previewTitle }}" aria-haspopup="dialog">{{ p.title }}</a></h3>
+      {% if config.timeMax %}{% set seconds = config.timeMax / 1000 %}<p>Limits: {{ seconds }} {{ 'second' if seconds == 1 else 'seconds' }}{% if config.memoryMax %} / {{ config.memoryMax }} MB{% endif %}</p>{% endif %}
+      <p>Type: {{ 'pass-fail' if not config.type or config.type == 'default' else config.type }}</p>
+      {% if dj.activity[p.pid] %}<div class="dj-problem-stats" role="group" aria-label="All teams' submissions over contest time">
+        {% for row in dj.activity[p.pid] %}<div class="dj-stats-row">{% for bin in row %}<span role="img" aria-label="{{ bin.label }}" title="{{ bin.label }}" style="background-color:{{ bin.color }}"></span>{% endfor %}</div>{% endfor %}
+      </div>{% endif %}
+      <div class="dj-problem-submit">{% if dj.canSubmit %}<a class="dj-success" data-upload-link="problem" href="{{ url('problem_submit', pid=p.pid, query={tid:tid}) }}">{{ ui.icon('CloudUploadAlt') }}Submit</a>{% else %}<button type="button" class="dj-success" disabled>{{ ui.icon('CloudUploadAlt') }}Submit</button>{% endif %}</div>
+      <div class="dj-card-downloads">
+        <a class="dj-secondary" href="{{ preview }}" target="dj-statement-preview" data-preview="{{ previewTitle }}" aria-haspopup="dialog"
+           {% if dj.booklet %}aria-label="Preview PDF for problem {{ p.letter }}"{% endif %}>{{ ui.icon('FileAlt') }}{{ 'Preview PDF' if dj.booklet else 'statement' }}</a>
+        {% if dj.samples[p.pid] %}<a class="dj-secondary" href="{{ url('domjudge_samples', tid=tid, query=({pid:p.pid, lang:handler.request.query.lang} if handler.request.query.lang else {pid:p.pid})) }}" download aria-label="Download samples for problem {{ p.letter }}" title="Download sample inputs and outputs">{{ ui.icon('FileArchive') }}samples</a>{% endif %}
+      </div>
+    </li>
+  {% endfor %}</ul>
+</section>
+<div data-preview-host{% if not (dj.problems.length or dj.booklet or tdoc.privateFiles.length) %} hidden{% endif %}>
+  <iframe class="dj-preview-frame" name="dj-statement-preview" title="Statement preview"></iframe>
+</div>
+{% endblock %}

@@ -1,0 +1,40 @@
+--- a/backendlib/template.ts
++++ b/backendlib/template.ts
+@@ -181,6 +181,7 @@
+   static inject = ['server'];
+ 
+   registry: Record<string, string> = {};
++  private templateLoad?: Promise<void>;
+ 
+   constructor(public ctx: Context) {
+     super(ctx, 'template');
+@@ -266,11 +267,24 @@
+       accept: [],
+       asFallback: true,
+       priority: 1,
+-      render: (name, args, context) => render(name, { ...context, ...args }),
+-    });
+-  }
+-
+-  async [Service.init]() {
++      render: async (name, args, context) => {
++        await this.loadTemplates();
++        return render(name, { ...context, ...args });
++      },
++    });
++  }
++
++  [Service.init]() {
++    return this.loadTemplates();
++  }
++
++  private loadTemplates() {
++    // The listener can accept its first request before the addon templates are registered.
++    this.templateLoad ??= this.readTemplates();
++    return this.templateLoad;
++  }
++
++  private async readTemplates() {
+     const pending = Object.values(global.addons);
+     const logger = this.ctx.logger('template');
+     for (const i of pending) {

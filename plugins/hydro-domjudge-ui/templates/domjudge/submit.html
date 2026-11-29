@@ -1,0 +1,25 @@
+{% extends "domjudge/base.html" %}
+{% block title %}Submit Solution{% endblock %}
+{% block content %}
+<section class="dj-upload-page"><h1>Submit Solution</h1>
+  <form class="dj-submit-form" method="post" enctype="multipart/form-data" data-upload-form
+      action="{{ url('problem_submit', pid=pdoc.docId, query={tid:tid}) }}">
+    <div class="dj-field" data-file-field><label>Source file<input type="file" name="file"></label></div>
+    <div class="dj-field"><label>Problem<select data-problem required disabled>
+      {% for p in dj.problems %}<option value="{{ url('problem_submit', pid=p.pid, query={tid:tid}) }}" data-letter="{{ p.letter }}"{% if p.pid == pdoc.docId %} selected{% endif %}>{{ p.letter }}{% if p.title %} – {{ p.title }}{% endif %}</option>{% endfor %}
+    </select></label>
+    <noscript><p>Choose a different problem</p>{% for p in dj.problems %}<a href="{{ url('problem_submit', pid=p.pid, query={tid:tid}) }}">{{ p.letter }}</a> {% endfor %}</noscript></div>
+    <div class="dj-field"><label>Language<select name="lang" required>
+      <option value="">Select a language</option>
+      {% for lang in dj.languages %}<option value="{{ lang.id }}" data-extensions="{{ lang.extensions }}"{% if lang.id == handler.user.codeLang or dj.languages.length == 1 %} selected{% endif %}>{{ lang.label }}</option>{% endfor %}
+    </select></label></div>
+    <div class="dj-field" data-code-field><label>Source code<textarea name="code" rows="7" spellcheck="false"></textarea></label></div>
+    <p class="dj-error" role="alert" hidden></p>
+    <div class="dj-form-actions">
+      <button type="button" class="dj-editor-link" data-toggle-paste aria-expanded="false" hidden>Paste code</button>
+      <button type="button" class="dj-secondary" data-close>Cancel</button>
+      <button type="submit" class="dj-success"{% if not dj.languages.length %} disabled{% endif %}>{{ ui.icon('CloudUploadAlt') }}Submit</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

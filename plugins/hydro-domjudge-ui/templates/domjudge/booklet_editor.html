@@ -1,0 +1,81 @@
+{% extends "layout/basic.html" %}
+{% block ogp %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ UiContext.cdn_prefix }}domjudge-ui/editor.css?v={{ global.Hydro.version['hydro-domjudge-ui'] }}">
+{% endblock %}
+{% block content %}
+{% set action = url('contest_edit', tid=tdoc.docId, query={booklet:1}) %}
+{% set back = url('contest_edit', tid=tdoc.docId, anchor='domjudge-options') %}
+<div class="dj-editor dj-booklet">
+  <a class="dj-back" href="{{ back }}"><span class="dj-chevron" aria-hidden="true"></span>返回比赛编辑</a>
+  <header class="dj-page-heading">
+    <h1>比赛题面 PDF</h1>
+    <p>{{ tdoc.title }} <span aria-hidden="true">·</span> {{ problems.length }} 道题</p>
+  </header>
+
+  {% if error %}<p class="dj-notice" role="alert"><span class="icon icon-warning" aria-hidden="true"></span>{{ error }}</p>{% endif %}
+  <section class="dj-editor-panel" aria-labelledby="dj-upload-heading">
+    <h2 id="dj-upload-heading">上传整册题面</h2>
+    <p class="dj-field-hint">系统按 PDF 书签或题号识别分页，未识别的页码可手动填写。</p>
+    <form method="post" action="{{ action }}" enctype="multipart/form-data" data-booklet-upload>
+      <input type="hidden" name="operation" value="booklet_upload">
+      <input type="hidden" name="revision" value="{{ state.revision }}">
+      <input type="hidden" name="problemOrder" value="{{ tdoc.pids|join(',') }}">
+      <label class="dj-drop" for="dj-booklet-file">
+        <span class="dj-paper-mark" aria-hidden="true"><b>PDF</b></span>
+        <span class="dj-file-copy" aria-live="polite" aria-atomic="true">
+          <strong data-file-title>整场题面 PDF</strong>
+          <span class="dj-field-hint" id="dj-file-detail" data-file-detail>单个 PDF 文件，最大 {{ size(maxFileSize) }}</span>
+        </span>
+        <span class="dj-pick" aria-hidden="true" hidden>选择文件</span>
+        <input id="dj-booklet-file" type="file" name="file" accept=".pdf,application/pdf" required
+          aria-label="整场题面 PDF" aria-describedby="dj-file-detail dj-upload-help dj-file-error" data-limit="{{ maxFileSize }}">
+      </label>
+      <p class="dj-notice" id="dj-file-error" data-file-error role="alert" hidden></p>
+      <div class="dj-upload-actions">
+        <p class="dj-field-hint" id="dj-upload-help">识别完整后，系统会替换题库中各题的中文题面。</p>
+        <button type="submit" class="primary rounded button">上传整册并切分题面</button>
+      </div>
+    </form>
+  </section>
+
+  {% if source %}
+  <section class="dj-editor-panel" aria-labelledby="dj-ranges-heading">
+    <h2 id="dj-ranges-heading">{{ '核对待发布的题面册' if state.draft else '题目分页' }}</h2>
+    <div class="dj-source" role="status">
+      <div class="dj-source-line">
+        {% if state.draft %}<span class="dj-status dj-status-pending">待核对</span>
+        {% elif active %}<span class="dj-status">已发布整册</span>
+        {% else %}<span class="dj-status dj-status-pending">需重新发布</span>{% endif %}
+        <strong>{{ source.filename }}</strong><span class="dj-page-count">{{ source.pages }} 页</span>
+      </div>
+      {% if state.published and not active %}<p class="dj-field-hint">比赛题目列表已调整，请核对分页并重新发布。</p>
+      {% elif state.draft and state.published %}<p class="dj-field-hint">当前已发布整册为 {{ state.published.filename }}，共 {{ state.published.pages }} 页。</p>
+      {% elif not state.draft and state.published.nativeFile %}<p class="dj-field-hint">各题已写入 Hydro 的中文 PDF 题面。</p>
+      {% elif not state.draft %}<p class="dj-field-hint">保存分页即可将单题 PDF 写入 Hydro 题面。</p>{% endif %}
+    </div>
+    {% if problems.length %}
+    <form method="post" action="{{ action }}">
+      <input type="hidden" name="operation" value="booklet_publish">
+      <input type="hidden" name="revision" value="{{ state.revision }}">
+      <input type="hidden" name="problemOrder" value="{{ tdoc.pids|join(',') }}">
+      <p class="dj-field-hint" id="dj-range-hint">按 PDF 阅读器的实际页码填写，从 1 开始，包含起止页。封面、目录和附录可留在整册里。</p>
+      <table class="dj-range-table" aria-labelledby="dj-ranges-heading" aria-describedby="dj-range-hint">
+        <thead><tr><th scope="col">题目</th><th scope="col">起始页</th><th scope="col">结束页</th></tr></thead>
+        <tbody>{% for p in problems %}<tr>
+          <th scope="row"><span class="dj-problem-name"><span class="dj-problem-letter">{{ p.letter }}</span>{{ p.title }}</span></th>
+          <td><input class="textbox" type="number" name="start_{{ p.pid }}" aria-label="{{ p.letter }} 题起始页" min="1" max="{{ source.pages }}" required value="{{ p.start }}"></td>
+          <td><input class="textbox" type="number" name="end_{{ p.pid }}" aria-label="{{ p.letter }} 题结束页" min="1" max="{{ source.pages }}" required value="{{ p.end }}"></td>
+        </tr>{% endfor %}</tbody>
+      </table>
+      <div class="dj-publish-actions"><button type="submit" class="primary rounded button">保存分页并写入题面</button></div>
+    </form>
+    {% else %}<p class="dj-field-hint">请先在<a href="{{ back }}">比赛编辑页添加题目</a>，再回来设置分页。</p>{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+{% block script %}
+  {{ super() }}
+  <script defer src="{{ UiContext.cdn_prefix }}domjudge-ui/booklet-editor.js?v={{ global.Hydro.version['hydro-domjudge-ui'] }}"></script>
+{% endblock %}

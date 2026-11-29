@@ -12,6 +12,8 @@
 | [协会账号登录](plugins/cwnupaa-external-login/README.md) | 1.0.0 | 使用协会账号密码或邮箱验证码登录 Hydro |
 | [监考认证](plugins/cwnupaa-proctor-auth/README.md) | 0.5.0 | HydroOJ 浏览器考试接入、考试保护及比赛信息同步 |
 | [限制比赛成绩表](plugins/disable-scoreboard/README.md) | 1.0.0 | 仅允许超级管理员打开比赛成绩表，比赛结束时清理全站会话 |
+| [Hydro CCS API](plugins/hydro-ccs-api/README.md) | 1.1.0 | 提供只读 ICPC Contest API（2023-06）、逐测试点 Event Feed 与管理员导出 |
+| [DOMjudge 选手界面](plugins/hydro-domjudge-ui/README.md) | 0.10.4 | 提供 HydroOJ 比赛 DOMjudge 选手界面、PDF 题册切分、校徽库与奖牌配置 |
 | [Hydro 联赛 Agent](plugins/hydro-league-agent-0.1.0/README.md) | 0.1.0 | 学校端联赛接入套件 |
 | [Markdown 客观题导入](plugins/markdown-quiz-importer/README.md) | 1.0.0 | 从 Markdown 或含图片的 ZIP 批量导入客观题 |
 | [题库创建](plugins/problem-authoring/README.md) | 1.0.0 | 引导式客观题和编程题创建 |

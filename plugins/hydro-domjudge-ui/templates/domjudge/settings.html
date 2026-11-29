@@ -1,0 +1,92 @@
+{% extends "contest_edit.html" %}
+{% block ogp %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ UiContext.cdn_prefix }}domjudge-ui/editor.css?v={{ global.Hydro.version['hydro-domjudge-ui'] }}">
+{% endblock %}
+{% block content %}
+  {% set options = tdoc.domjudgeUi %}
+  {% set fields %}
+  <section id="domjudge-options" class="dj-editor dj-settings" aria-labelledby="dj-settings-heading">
+    <h2 class="section__title" id="dj-settings-heading">DOMjudge UI</h2>
+    <input type="hidden" name="dj_settings" value="1">
+    {% if tdoc.docId %}
+      <a class="dj-booklet-entry" href="{{ url('contest_edit', tid=tdoc.docId, query={booklet:1}) }}" aria-labelledby="dj-booklet-link">
+        <span class="dj-paper-mark" aria-hidden="true"><b>PDF</b></span>
+        <span>
+          <strong id="dj-booklet-link">管理比赛题面 PDF</strong>
+          <span class="dj-field-hint">上传整册题面，核对每道题的起止页。</span>
+        </span>
+        <span class="dj-chevron" aria-hidden="true"></span>
+      </a>
+      {% if global.Hydro.version['hydro-ccs-api'] and tdoc.rule == 'acm' and not tdoc.duration %}
+        <a class="dj-booklet-entry" href="{{ url('hydro_ccs_event_feed_download', tid=tdoc.docId) }}" download data-no-instant aria-labelledby="dj-event-feed-link">
+          <span class="dj-paper-mark" aria-hidden="true"><b>CCS</b></span>
+          <span>
+            <strong id="dj-event-feed-link">下载比赛 Event Feed（.ndjson）</strong>
+            <span class="dj-field-hint">导出当前比赛完整未封榜 CCS Event Feed（仅管理员可见）。</span>
+          </span>
+          <span class="dj-chevron" aria-hidden="true"></span>
+        </a>
+      {% endif %}
+    {% endif %}
+    <div class="dj-preferences">
+      {% if global.Hydro.version['trccpc-cloud'] %}
+        <input type="hidden" name="dj_league_present" value="1">
+        <div class="dj-preference">
+          <div>
+            <label for="dj-league">登峰杯联赛</label>
+            <p class="dj-field-hint" id="dj-league-hint">DOMjudge 按联赛总榜的参评资格发奖。校内和分组奖项可在 XCPCIO 查看。</p>
+          </div>
+          <input class="dj-switch" type="checkbox" id="dj-league" name="dj_league" aria-describedby="dj-league-hint"{% if options.league %} checked{% endif %}>
+        </div>
+      {% endif %}
+      <div class="dj-preference">
+        <div>
+          <label for="dj-schools">{{ _('School logos') }}</label>
+          <p class="dj-field-hint" id="dj-schools-hint">{{ _('Show school names and logos from the shared library on Home and Scoreboard.') }}
+            {% if handler.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM) %}<a href="{{ url('domjudge_schools') }}">{{ _('Manage school logos') }}</a>{% endif %}
+          </p>
+        </div>
+        <input class="dj-switch" type="checkbox" id="dj-schools" name="dj_show_schools" aria-describedby="dj-schools-hint"{% if options.showSchools %} checked{% endif %}>
+      </div>
+    </div>
+    <div class="dj-medal-settings" data-medal-settings>
+      <fieldset class="dj-medal-mode">
+        <legend>{{ _('DOMjudge medal allocation') }}</legend>
+        {% for mode, label in {count:'Fixed counts', percent:'Percentages'} %}
+          <label><input type="radio" name="dj_medal_mode" value="{{ mode }}"{% if djMedalMode == mode %} checked{% endif %}> {{ _(label) }}</label>
+        {% endfor %}
+      </fieldset>
+      {% for mode in ['count', 'percent'] %}
+        {% set percent = mode == 'percent' %}
+        {% set values = djMedalPercentages if percent else options.medals %}
+        {% set labels = {gold:'Gold (%)', silver:'Silver (%)', bronze:'Bronze (%)'} if percent else {gold:'Gold medals', silver:'Silver medals', bronze:'Bronze medals'} %}
+        <fieldset data-medal-unit="{{ mode }}" aria-label="{{ _('Percentages' if percent else 'Fixed counts') }}">
+          <div class="dj-quota-fields">
+            {% for tier, label in labels %}
+              {% set name = 'dj_' + tier + ('_percent' if percent else '') %}
+              {% set id = 'dj-' + tier + ('-percent' if percent else '') %}
+              <div>
+                <label class="dj-quota-label dj-quota-{{ tier }}" for="{{ id }}">{{ _(label) }}</label>
+                {{ form.text({type:'number', name:name, value:values[tier] or 0, extra_attr:'id=' + id + ' min=0 ' + ('max=100 step=0.01' if percent else 'step=1') + ' aria-describedby=dj-hint-' + mode}) }}
+              </div>
+            {% endfor %}
+          </div>
+          <p class="dj-field-hint" id="dj-hint-{{ mode }}">{{ _('Each tier rounds up from the number of ranked teams with a positive score. Ties share the higher medal. Percentages may total up to 100%.') if percent else _('Medals go to ranked teams with a positive score in scoreboard order. Set a count to 0 to disable that medal.') }}</p>
+        </fieldset>
+      {% endfor %}
+    </div>
+    {% if tdoc.docId %}
+      <div class="dj-settings-actions">
+        <button type="submit" class="rounded button" formaction="{{ url('domjudge_settings', tid=tdoc.docId) }}" formnovalidate>{{ _('Save DOMjudge UI settings') }}</button>
+        {% if handler.request.query.djSaved == '1' %}<span class="dj-status" role="status">{{ _('DOMjudge UI settings saved.') }}</span>{% endif %}
+      </div>
+    {% endif %}
+  </section>
+  {% endset %}
+  {{ djInsertSettings(super(), fields)|safe }}
+{% endblock %}
+{% block script %}
+  {{ super() }}
+  <script defer src="{{ UiContext.cdn_prefix }}domjudge-ui/medal-settings.js?v={{ global.Hydro.version['hydro-domjudge-ui'] }}"></script>
+{% endblock %}

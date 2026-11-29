@@ -1,0 +1,10 @@
+--- a/browser-contest.ts
++++ b/browser-contest.ts
+@@ -166,6 +166,7 @@
+     if (path === contest || path === contest + '/') return { path: contest };
+     // These participant actions use the same contest-bound browser lease.
+     const ui = contest + '/domjudge-ui';
++    if (isRead && path === ui + '/booklet.pdf') return { path: contest };
+     if (method === 'post' && path === ui) return { path: contest };
+     if (isRead && path.startsWith(ui + '/')
+         && /^(?:samples|runs\/-?\d+\/[1-9]\d*|school-logos\/[a-f0-9]{64}\.(?:png|jpg|webp|gif|svg))$/.test(path.slice(ui.length + 1))) {
