@@ -10,7 +10,7 @@
 | [比赛代码查重](plugins/contest-code-check/README.md) | 1.1.1 | 按题目和语言分析比赛历史提交的代码相似度 |
 | [比赛信息板](plugins/contest-info-board/README.md) | 1.0.0 | 查看已结束比赛及选手的逐题通过情况 |
 | [协会账号登录](plugins/cwnupaa-external-login/README.md) | 1.0.0 | 使用协会账号密码或邮箱验证码登录 Hydro |
-| [监考认证](plugins/cwnupaa-proctor-auth/README.md) | 0.1.1 | 对接监考服务、独立题库判题及 Hydro 原生浏览器监考 |
+| [监考认证](plugins/cwnupaa-proctor-auth/README.md) | 0.5.0 | HydroOJ 浏览器考试接入、考试保护及比赛信息同步 |
 | [限制比赛成绩表](plugins/disable-scoreboard/README.md) | 1.0.0 | 仅允许超级管理员打开比赛成绩表，比赛结束时清理全站会话 |
 | [Hydro 联赛 Agent](plugins/hydro-league-agent-0.1.0/README.md) | 0.1.0 | 学校端联赛接入套件 |
 | [Markdown 客观题导入](plugins/markdown-quiz-importer/README.md) | 1.0.0 | 从 Markdown 或含图片的 ZIP 批量导入客观题 |
