@@ -1,0 +1,55 @@
+{% extends "manage_base.html" %}
+{% block manage_content %}
+<section class="section">
+  <div class="section__header"><h1 class="section__title">{{ _('School logo library') }}</h1>
+    <div class="section__tools"><a href="{{ url('manage_setting', anchor='domjudge-schools') }}">{{ _('System Settings') }}</a></div>
+  </div>
+  <div class="section__body typo">
+    <p>{{ _('Name each image after its school and upload the images together as a ZIP. PNG, JPEG, WebP, GIF and SVG are supported.') }}</p>
+    <p>{{ _('To keep existing filenames or match abbreviations, include a UTF-8 schools.csv. Paths are relative to the CSV. Separate aliases with |.') }}</p>
+    <pre>school,filename,aliases
+西华师范大学,logos/cwnu.png,西华师大|CWNU</pre>
+    <a href="{{ UiContext.cdn_prefix }}domjudge-ui/schools.csv" download="schools.csv">{{ _('CSV template') }}</a>
+    <p>{{ _('Matching schools are updated. Omitting the aliases column keeps existing aliases. An empty aliases cell clears them.') }}</p>
+    {% if error %}<blockquote class="warn" role="alert">{{ error }}</blockquote>{% endif %}
+    {% if counts %}<p role="status">{{ _('Added {0}, updated {1}, unchanged {2}.').format(counts.added, counts.updated, counts.unchanged) }}</p>{% endif %}
+    <form method="post" action="{{ url('domjudge_schools') }}" enctype="multipart/form-data">
+      <input type="hidden" name="operation" value="import">
+      <label>{{ _('Logo ZIP') }} <input type="file" name="file" accept=".zip,application/zip" required></label>
+      <p class="help-text">{{ _('ZIP limit: 64 MiB, 2,000 files, 2 MiB per file.') }}</p>
+      <button type="submit" class="primary rounded button">{{ _('Import logos') }}</button>
+    </form>
+  </div>
+</section>
+<section class="section">
+  <div class="section__header"><h2 class="section__title">{{ _('School logo URL template (optional)') }}</h2></div>
+  <form method="post" action="{{ url('domjudge_schools') }}" class="section__body">
+    <input type="hidden" name="operation" value="template">
+    {{ form.form_text({columns:12, name:'logoTemplate', label:'Image URL', value:logoTemplate, placeholder:'https://example.org/logos/{school}.png',
+      help_text:'For schools without an uploaded logo, {school} is replaced by the URL-encoded profile school name.'}) }}
+    <button type="submit" class="rounded button">{{ _('Save URL template') }}</button>
+    {% if saved %}<span role="status">{{ _('URL template saved.') }}</span>{% endif %}
+  </form>
+</section>
+<section class="section">
+  <div class="section__header"><h2 class="section__title">{{ _('Schools ({0})').format(total) }}</h2></div>
+  <form method="get" action="{{ url('domjudge_schools') }}" class="section__body">
+    <label>{{ _('School name or alias') }} <input class="textbox" type="search" name="q" value="{{ q }}"></label>
+    <button type="submit" class="rounded button">{{ _('Search') }}</button>
+    {% if q %}<a href="{{ url('domjudge_schools') }}">{{ _('Clear') }}</a>{% endif %}
+  </form>
+  {% if schools.length %}
+    <table class="data-table"><thead><tr>
+      <th scope="col">{{ _('Logo') }}</th><th scope="col">{{ _('School') }}</th><th scope="col">{{ _('Aliases') }}</th>
+    </tr></thead><tbody>{% for school in schools %}<tr>
+      <td><img src="{{ url('domjudge_school_logo', asset=school.asset, domainId='system') }}" width="32" height="32" style="object-fit:contain" loading="lazy" alt=""></td>
+      <td>{{ school.name }}</td><td>{{ school.aliases|join(' / ') }}</td>
+    </tr>{% endfor %}</tbody></table>
+    {% if pages > 1 %}<nav class="section__body" aria-label="{{ _('Schools') }}">
+      {% if page > 1 %}<a href="{{ url('domjudge_schools', query={q:q, page:page - 1}) }}">{{ _('Previous page') }}</a>{% endif %}
+      <span>{{ page }} / {{ pages }}</span>
+      {% if page < pages %}<a href="{{ url('domjudge_schools', query={q:q, page:page + 1}) }}">{{ _('Next page') }}</a>{% endif %}
+    </nav>{% endif %}
+  {% else %}<p class="section__body">{{ _('No matching schools.') if q else _('No school logos have been imported yet.') }}</p>{% endif %}
+</section>
+{% endblock %}

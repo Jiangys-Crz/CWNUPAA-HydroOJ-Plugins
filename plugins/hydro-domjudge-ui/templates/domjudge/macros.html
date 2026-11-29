@@ -1,0 +1,66 @@
+{% macro icon(name) -%}<svg aria-hidden="true" focusable="false" width="1.1em" height="1em" fill="currentColor"><use href="#dj-icon-{{ name }}"/></svg>{%- endmacro %}
+{% macro colors(p) -%}--badge-bg:{{ p.color }};--badge-fg:{{ p.foreground }};--badge-border:{{ p.border }}{%- endmacro %}
+{% macro badge(p) -%}<span class="dj-badge" style="{{ colors(p) }}">{{ p.letter }}</span>{%- endmacro %}
+{% macro status(v, rid=none) -%}
+  <strong class="dj-result dj-result-{{ v.state }}"{% if rid %} data-verdict-rid="{{ rid }}"{% endif %}>{{ v.text }}</strong>
+{%- endmacro %}
+{% macro recordFeed(endpoint, params) -%}
+  data-record-feed="{{ UiContext.ws_prefix }}{{ endpoint }}?{{ params|urlencode }}" data-pending-statuses="{{ dj.pendingStatuses|join(',') }}"
+{%- endmacro %}
+{% macro logo(school) -%}
+  {% if school.logo %}<img class="dj-school-logo" src="{{ school.logo }}" width="32" height="32" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+{%- endmacro %}
+{% macro medal(tier) -%}
+  {% if tier %}{% set label = ('League ' + tier if dj.scope else tier|capitalize) + ' medal' %}
+    <span class="dj-medal dj-medal-{{ tier }}" title="{{ label }}">{{ icon('Medal') }}<span class="dj-sr">{{ label }}</span></span>{% endif %}
+{%- endmacro %}
+{% macro runsLink(uid, name, p) -%}
+  {% set title = 'Submissions for team ' + name + ' on problem ' + p.letter + ' · ' + p.title %}
+  <a class="dj-run-trigger" data-runs-link="{{ title }}" aria-haspopup="dialog" aria-label="{{ title }}"
+      href="{{ url('domjudge_runs', tid=tdoc.docId, teamId=uid, pid=p.pid, query={realtime:1} if dj.realtime else {}) }}">{{ caller() }}</a>
+{%- endmacro %}
+{% macro category(unrank) -%}
+  {%- if unrank %}<span class="dj-category" data-category="1" title="{{ _('Unofficial team (unranked)') }}">Unofficial</span>{% endif -%}
+{%- endmacro %}
+{% macro team(name, rank, solved, penalty, unrank, members=[], school=none, inlineLogo=false) -%}
+  <details class="dj-inline-dialog dj-team-details" data-dialog-title="Team information">
+    <summary class="dj-team-trigger" aria-haspopup="dialog">{% if inlineLogo %}{{ logo(school) }}{% endif %}<span><span class="{{ 'dj-team-name' if inlineLogo else 'dj-board-name' }}">{{ category(unrank) }}<strong>{{ name }}</strong></span>{% if school %}<span class="dj-board-school dj-school">{{ school.school }}</span>{% endif %}</span></summary>
+    <div data-panel-content><div class="dj-board-dialog-body"><table class="dj-dialog-table">
+      <caption class="dj-sr">Team information</caption>
+      <tbody><tr><th scope="row">Team</th><td>{{ name }}</td></tr>
+        {% if school %}<tr><th scope="row">School</th><td>{{ school.school }}</td></tr>{% endif %}
+        {% if members.length %}<tr><th scope="row">Members</th><td>{{ members|join(', ') }}</td></tr>{% endif %}
+        {% if rank %}<tr><th scope="row">Rank</th><td>{{ rank }}</td></tr>{% endif %}
+        <tr><th scope="row">Solved</th><td>{{ solved }}</td></tr><tr><th scope="row">Penalty</th><td>{{ penalty }} min</td></tr>
+      </tbody></table></div></div>
+  </details>
+{%- endmacro %}
+{% macro messages(rows, empty) -%}
+  {% if not rows.length %}<p class="dj-empty">{{ empty }}</p>
+  {% else %}<table class="dj-data-table dj-clarifications">
+    <thead><tr><th scope="col">time</th><th scope="col">subject</th><th scope="col">to</th><th scope="col">text</th></tr></thead>
+    <tbody>{% for row in rows %}
+      {% set thread = row.thread %}{% set msg = row.message %}{% set p = dj.problems[tdoc.pids.indexOf(thread.subject)] %}
+      <tr{% if row.to != 'jury' %} data-read-key="dj-read:{{ tdoc.domainId }}:{{ tdoc.docId }}:{{ handler.user._id }}:{{ thread._id }}" data-version="{{ msg._id }}"{% endif %}>
+        <td><time datetime="{{ msg._id.getTimestamp().toISOString() }}">{{ dj.elapsed(msg._id) }}</time></td>
+        <td>{{ badge(p) if p else ('Technical issue' if thread.subject == -1 else 'General issue') }}</td><td>{{ row.to }}</td>
+        <td><details class="dj-inline-dialog" data-dialog-title="Clarification">
+          <summary class="dj-excerpt" title="Open clarification thread">{{ msg.content|markdown|striptags|truncate(121) }}</summary>
+          <div data-panel-content><div class="dj-thread">
+            <p><strong>{{ 'Team → jury' if thread.owner else 'Jury → all' }}</strong> · {{ dj.elapsed(thread._id) }}</p>
+            <div class="typo richmedia">{{ thread.content|markdown|safe }}</div>
+            {% for reply in thread.reply %}<p><strong>Jury → {{ 'team' if thread.owner else 'all' }}</strong> · {{ dj.elapsed(reply._id) }}</p>
+              <div class="typo richmedia">{{ reply.content|markdown|safe }}</div>{% endfor %}
+          </div></div>
+        </details></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table>{% endif %}
+{%- endmacro %}
+{% macro cell(c, pid=none) -%}
+  {% if c %}<span class="dj-score-cell dj-score-{{ c.state }}"{% if pid %} data-home-score="{{ pid }}"{% endif %} title="{{ c.state }} · {{ c.attempts }} {{ 'try' if c.attempts == 1 else 'tries' }}">{% if c.minute != null %}{{ c.minute }}{% else %}&nbsp;{% endif %}<small>{% if c.pending %}{{ c.rejected }} + {{ c.pending }} tries{% else %}{{ c.attempts }} {{ 'try' if c.attempts == 1 else 'tries' }}{% endif %}</small></span>{% endif %}
+{%- endmacro %}
+{% macro link(page, label, symbol, href, enabled=true) -%}
+  {% if enabled %}<a href="{{ href }}"{% if djPage == page or (page == 'problems' and djPage == 'statement') %} aria-current="page"{% endif %}>{{ icon(symbol) }}{{ label }}</a>
+  {% else %}<span aria-disabled="true">{{ icon(symbol) }}{{ label }}</span>{% endif %}
+{%- endmacro %}

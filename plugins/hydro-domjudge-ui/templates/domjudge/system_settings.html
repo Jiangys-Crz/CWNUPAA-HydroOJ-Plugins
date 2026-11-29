@@ -1,0 +1,11 @@
+{% extends "manage_setting.html" %}
+{% block manage_content %}
+<section class="section" id="domjudge-schools">
+  <div class="section__header"><h2 class="section__title" data-heading>DOMjudge UI</h2></div>
+  <div class="section__body">
+    <a class="rounded button" href="{{ url('domjudge_schools') }}">{{ _('Manage school logos') }}</a>
+    <p class="help-text">{{ _('Import school logos and aliases once for all contests.') }}</p>
+  </div>
+</section>
+{{ super() }}
+{% endblock %}

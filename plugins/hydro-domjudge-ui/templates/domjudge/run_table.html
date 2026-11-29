@@ -1,0 +1,9 @@
+{% import "domjudge/macros.html" as ui %}
+<div class="dj-board-dialog-body" data-run-history>
+  {% if runs.length %}<table class="dj-dialog-table">
+    <thead><tr><th scope="col">time</th><th scope="col">language</th><th scope="col">result</th></tr></thead>
+    <tbody>{% for run in runs %}<tr><td>{{ run.time }}</td><td>{{ run.language }}</td><td>
+      {% if run.href %}<a href="{{ run.href }}">{% endif %}{{ ui.status(run.result) }}{% if run.href %}</a>{% endif %}
+    </td></tr>{% endfor %}</tbody>
+  </table>{% else %}<p class="dj-no-submissions">No submissions</p>{% endif %}
+</div>

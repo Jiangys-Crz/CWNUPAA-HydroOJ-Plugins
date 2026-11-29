@@ -1,0 +1,11 @@
+{% extends djNative %}
+{% block content %}
+  <div class="row"><div class="columns" style="display:flex;align-items:center;justify-content:flex-end;gap:1rem;margin-bottom:.65rem">
+    {% if djEligibility %}<span>名单资格 · 联赛参评 {{ '是' if djEligibility.league else '否' }} · 校内参评 {{ '是' if djEligibility.school else '否' }}</span>{% endif %}
+    {% if djSwitchUrl %}{% include "domjudge/switch.html" %}{% endif %}
+  </div></div>
+  {{ super() }}
+  {% if djEligibility and not djEligibility.league and ratingContestUi.isRated %}
+    <script defer src="{{ UiContext.cdn_prefix }}domjudge-ui/league-registration.js?v={{ global.Hydro.version['hydro-domjudge-ui'] }}"></script>
+  {% endif %}
+{% endblock %}

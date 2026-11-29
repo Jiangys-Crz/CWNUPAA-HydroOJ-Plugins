@@ -1,0 +1,69 @@
+{% extends "domjudge/base.html" %}
+{% block title %}Scoreboard{% endblock %}
+{% block content %}
+<section class="dj-standings" aria-label="Scoreboard" data-refresh="{{ 30000 if dj.locked or not model.contest.isDone(tdoc) else 0 }}">
+  <header class="dj-board-banner"><h1>{{ tdoc.title }}</h1>
+    <span>{% if dj.locked and dj.realtime %}live jury standings
+    {% elif model.contest.isDone(tdoc) %}{{ 'contest over, waiting for results' if dj.locked else 'final standings' }}
+    {% else %}started: <time data-local-time="clock" datetime="{{ tdoc.beginAt.toISOString() }}">{{ tdoc.beginAt.toISOString().slice(11,19) }} UTC</time> - ends: <time data-local-time="clock" datetime="{{ tdoc.endAt.toISOString() }}">{{ tdoc.endAt.toISOString().slice(11,19) }} UTC</time>{% endif %}</span>
+  </header>
+  {% if dj.board and dj.locked and not dj.realtime %}<p class="dj-freeze-notice" role="status">The scoreboard was frozen with {{ ((tdoc.endAt - tdoc.lockAt) / 60000)|round }} minutes remaining. Submissions from the freeze time onward are shown as pending.</p>{% endif %}
+  {% if dj.filters.length %}
+    <details class="dj-board-filter">
+      <summary class="dj-filter-toggle">{{ ui.icon('Filter') }}{% if dj.active.length %}Filtered ({{ dj.active|join(', ') }}){% else %}Filter{% endif %}</summary>
+      <div class="dj-filter-panel">
+        <form method="get" action="{{ boardUrl }}" role="search" aria-label="Filter scoreboard">
+          {% if dj.realtime %}<input type="hidden" name="realtime" value="1">{% endif %}
+          {% if dj.scope %}<input type="hidden" name="scope" value="{{ dj.scope }}">{% endif %}
+          <div class="dj-filter-fields">{% for field in dj.filters %}
+            <label>{{ field.label }}<select name="{{ field.key }}" multiple size="8">
+              {% for option in field.options %}<option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.name }}</option>{% endfor %}
+            </select></label>
+          {% endfor %}</div>
+          <button type="submit" class="dj-filter-apply">filter</button>
+          <a class="dj-filter-clear" href="{{ boardUrl }}{% if dj.scope %}?scope={{ dj.scope }}{% if dj.realtime %}&amp;realtime=1{% endif %}{% elif dj.realtime %}?realtime=1{% endif %}">clear</a>
+        </form>
+      </div>
+    </details>
+  {% else %}<div class="dj-filter-spacer" aria-hidden="true"></div>{% endif %}
+  {% if dj.board %}
+    <div class="dj-board-viewport" role="region" aria-label="Scoreboard table">
+      <table class="dj-board-table mobile-scoreboard">
+        <caption class="dj-sr">Contest standings</caption>
+        <thead><tr><th scope="colgroup" colspan="{{ dj.placeCols }}">rank</th><th class="dj-heading-team" scope="colgroup" colspan="{{ dj.teamCols }}">team</th>
+          <th scope="colgroup" colspan="2" title="# solved / penalty time">score</th>
+          {% for p in dj.problems %}<th scope="col" class="dj-heading-problem"><a href="{{ url('problem_detail', pid=p.pid, query={tid:tid}) }}" aria-label="Problem {{ p.letter }}: {{ p.title }}" title="{{ p.title }}">{{ ui.badge(p) }}</a></th>{% endfor %}
+        </tr></thead>
+        <tbody>{% for row in dj.board.teams %}<tr{% if row.own %} aria-current="true"{% endif %}>
+          {% if dj.placeCols > 1 %}<td class="dj-board-medal">{{ ui.medal(dj.medals[row.uid]) }}</td>{% endif %}
+          <td class="dj-board-place">{% if loop.first or row.rank == '*' or dj.board.teams[loop.index0 - 1].rank != row.rank %}{{ row.rank }}{% else %}<span class="dj-sr">{{ row.rank }} (tied)</span>{% endif %}</td>
+          {% if dj.teamCols > 1 %}<td class="dj-board-logo">{{ ui.logo(dj.schools[row.uid]) }}</td>{% endif %}
+          <th scope="row" class="dj-board-team">{{ ui.team(row.name, row.rank, row.solved, row.penalty, row.rank == '*', row.members, dj.schools[row.uid]) }}</th>
+          <td class="dj-board-solved" title="Problems solved">{{ row.solved }}</td><td class="dj-board-penalty" title="Total penalty in minutes">{{ row.penalty }}</td>
+          {% for c in row.cells %}{% set p = dj.problems[loop.index0] %}
+            <td class="dj-board-problem" data-problem="{{ p.letter }}" data-state="{{ c.state or 'neutral' }}" style="{{ ui.colors(p) }}"
+                aria-label="Problem {{ p.letter }}, {{ c.state or 'untried' }}{% if c %}, {{ c.attempts }} tries{% endif %}">
+              {% if (row.own and dj.canViewOwnRuns) or (c and dj.canViewRuns) %}{% call ui.runsLink(row.uid, row.name, p) %}{{ ui.cell(c) }}{% endcall %}
+              {% else %}{{ ui.cell(c) }}{% endif %}
+            </td>
+          {% endfor %}
+        </tr>{% endfor %}
+        {% if dj.board.teams.length %}<tr class="dj-board-summary">
+          <th scope="row" colspan="{{ dj.placeCols + dj.teamCols }}">Summary</th><td class="dj-board-solved" title="Total solved">{{ dj.board.totalSolved }}</td><td></td>
+          {% for total in dj.board.totals %}<td class="dj-problem-total">
+            <span title="number of accepted submissions">{{ ui.icon('ThumbsUp') }}<span class="dj-stat-accepted"><span class="dj-sr">Accepted: </span>{{ total.accepted }}</span></span>
+            <span title="number of rejected attempts">{{ ui.icon('ThumbsDown') }}<span class="dj-stat-rejected"><span class="dj-sr">Rejected: </span>{{ total.rejected }}</span></span>
+            <span title="number of pending submissions">{{ ui.icon('CircleQuestion') }}<span class="dj-stat-pending"><span class="dj-sr">Pending: </span>{{ total.pending }}</span></span>
+            <span title="first solved">{{ ui.icon('Clock') }}<span><span class="dj-sr">First solved: </span>{% if total.first != null %}{{ total.first }}min{% else %}n/a{% endif %}</span></span>
+          </td>{% endfor %}
+        </tr>{% else %}<tr><td class="dj-no-teams" colspan="{{ dj.problems.length + dj.placeCols + dj.teamCols + 2 }}">No teams to display.</td></tr>{% endif %}
+        </tbody>
+      </table>
+    </div>
+    <table class="dj-cell-legend"><thead><tr><th scope="col">Cell colours</th></tr></thead>
+      <tbody>{% for state, label in {first:'Solved first', correct:'Solved', incorrect:'Tried, incorrect', pending:'Tried, pending', neutral:'Untried'} %}<tr><td class="dj-score-{{ state }}">{{ label }}</td></tr>{% endfor %}</tbody>
+    </table>
+  {% else %}<div class="dj-native-board">{% if dj.teamColumn >= 0 %}{% include "domjudge/score_table.html" %}{% else %}{% include "partials/scoreboard.html" %}{% endif %}</div>{% endif %}
+  <p class="dj-board-updated">Last Update: <time data-local-time="full" datetime="{{ dj.updatedAt }}">{{ dj.updatedAt }}</time><br>using DOMjudge UI</p>
+</section>
+{% endblock %}

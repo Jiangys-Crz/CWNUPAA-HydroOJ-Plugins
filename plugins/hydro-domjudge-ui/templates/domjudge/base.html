@@ -1,0 +1,73 @@
+{% import "domjudge/macros.html" as ui with context %}
+<!doctype html>
+<html lang="en" class="dj-html"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Team home{% endblock %} · {{ tdoc.title }} · DOMjudge</title>
+  {% set assets = UiContext.cdn_prefix + 'domjudge-ui/' %}
+  {% set version = global.Hydro.version['hydro-domjudge-ui'] %}
+  <link rel="icon" href="{{ UiContext.cdn_prefix }}favicon-32x32.png">
+  <style>@import url("{{ UiContext.cdn_prefix }}theme-{{ global.Hydro.version['ui-default'] }}.css") layer(hydro);</style>
+  <link rel="stylesheet" href="{{ assets }}contest.css?v={{ version }}">
+  <link rel="stylesheet" href="{{ assets }}domjudge.css?v={{ version }}">
+  {% if djPage == 'scoreboard' %}<link rel="stylesheet" href="{{ assets }}domjudge-scoreboard.css?v={{ version }}">{% endif %}
+  {% if not dj.inlinePreview %}<script defer src="{{ assets }}contest.js?v={{ version }}"></script>{% endif %}
+</head><body class="dj" data-contest-ui="domjudge" data-page="{{ djPage }}">
+{% set tid = tdoc.docId %}
+{% if not dj.inlinePreview %}
+{% set home = url('contest_detail', tid=tid) %}
+{% set problemsUrl = url('contest_problemlist', tid=tid) %}
+{% set boardUrl = dj.boardUrl %}
+{% include "domjudge/icons.html" %}
+<nav class="dj-bar" aria-label="Contest navigation">
+  <div class="dj-nav-row">
+    <details class="dj-brand-menu">
+      <summary class="dj-brand" title="Contest menu · Switch interface" aria-label="DOMjudge contest menu">DOMjudge</summary>
+      <div class="dj-menu-panel">
+        {% include "domjudge/switch.html" %}
+        {% if dj.ready %}<a href="{{ url('contest_problemlist', tid=tid, query={dj:'home'}, anchor='clarifications') }}">Clarifications</a>{% endif %}
+        <a href="{{ url('contest_detail', tid=tid, query={dj:'info'}) }}">Contest information</a>
+        {% if global.Hydro.version['hydro-ccs-api'] and tdoc.rule == 'acm' and not tdoc.duration and (handler.user.own(tdoc) or handler.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM) or handler.user.hasPerm(perm.PERM_EDIT_CONTEST)) %}<a href="{{ url('hydro_ccs_event_feed_download', tid=tid) }}" download>下载 Event Feed</a>{% endif %}
+        <a href="{{ url('contest_main') }}">Contests</a>
+      </div>
+    </details>
+    <button type="button" class="dj-nav-toggle" aria-expanded="false" aria-controls="dj-navigation" aria-label="Toggle navigation">{{ ui.icon('Bars') }}</button>
+    <div class="dj-navigation" id="dj-navigation" data-expanded="false">
+      <div class="dj-links">
+        {{ ui.link('home', 'Home', 'Home', home) }}
+        {{ ui.link('problems', 'Problemset', 'BookOpen', problemsUrl, dj.started) }}
+        {{ ui.link('languages', 'Languages', 'Language', url('contest_detail', tid=tid, query={dj:'languages'})) }}
+        {% if tdoc.allowPrint %}{{ ui.link('print', 'Print', 'FileAlt', url('contest_print', tid=tid)) }}{% endif %}
+        {{ ui.link('scoreboard', 'Scoreboard', 'ListOl', boardUrl, dj.canBoard) }}
+      </div>
+      <div class="dj-actions">
+        {% if dj.ready and not dj.done %}<button type="button" class="dj-action dj-notify" data-notifications
+          data-key="dj-notifications:{{ tdoc.domainId }}:{{ tid }}:{{ handler.user._id }}"
+          data-feed="{{ url('contest_detail', tid=tid, query={dj:'jury-activity'}) }}"
+          data-home="{{ url('contest_problemlist', tid=tid, query={dj:'home'}, anchor='clarifications') }}"
+          data-contest="{{ tdoc.title }}" aria-pressed="false" hidden>{{ ui.icon('Bell') }}<span>Enable Notifications</span></button>{% endif %}
+        {% if dj.canSubmit %}<a class="dj-action dj-success" data-upload-link="any" href="{{ url('problem_submit', pid=(pdoc.docId or tdoc.pids[0]), query={tid:tid}) }}">{{ ui.icon('CloudUploadAlt') }}Submit</a>
+        {% else %}<button class="dj-action dj-success" disabled>{{ ui.icon('CloudUploadAlt') }}Submit</button>{% endif %}
+        <a class="dj-action dj-logout" href="{{ url('user_logout') }}">{{ ui.icon('SignOutAlt') }}Logout</a>
+        <div class="dj-clock" data-start="{{ dj.start }}" data-end="{{ dj.end }}" data-now="{{ dj.now }}">
+          {{ ui.icon('Clock') }}{% if not dj.started %}<span>starts in</span>{% endif %}
+          <span role="timer" aria-label="{{ 'contest over' if dj.done else ('starts in' if not dj.started else 'time left') }}">{{ 'contest over' if dj.done else '––:––:––' }}</span>
+          {% if dj.started and not dj.done %}<div class="dj-progress" role="progressbar" aria-label="Elapsed contest time" aria-valuemin="0" aria-valuemax="100"><div></div></div>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+{% endif %}
+{% set wrapBoard = djPage != 'home' and not dj.inlinePreview %}
+<main class="dj-main{% if dj.inlinePreview %} dj-statement-preview{% elif wrapBoard %} contest-board{% endif %}">
+  {% if wrapBoard %}<div class="contest-board-inner">{% endif %}
+  {% block content %}{% endblock %}
+  {% if wrapBoard %}</div>{% endif %}
+</main>
+{% if not dj.inlinePreview %}
+<dialog class="dj-dialog-panel" id="dj-dialog" aria-labelledby="dj-dialog-title">
+  <header><h2 id="dj-dialog-title">Submit Solution</h2><button type="button" aria-label="Close" data-close>{{ ui.icon('Xmark') }}</button></header>
+  <div data-dialog-body></div>
+</dialog>
+{% endif %}
+</body></html>

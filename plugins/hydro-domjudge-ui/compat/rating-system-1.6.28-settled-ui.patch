@@ -1,0 +1,160 @@
+diff --git a/README.md b/README.md
+index 0d11429..0c33709 100644
+--- a/README.md
++++ b/README.md
+@@ -54,7 +54,7 @@ v1.6.21 修复单机 MongoDB 结算时的 `This MongoDB deployment does not supp
+ 
+ ## 比赛配置
+ 
+-比赛开始前勾选 `Rated`，按需要填写 Rating 分段。最低值使用闭区间，最高值使用开区间；未填写时分别使用默认值 `0` 和 `10000`。**比赛一旦完成 Rating 结算，编辑页仍会完整显示全部比赛信息，但只允许修改比赛说明**；标题、赛制、开始/结束时间、题目列表、参赛语言、权限、文件、`Rated` 与 Rating 分段、比赛类型与排序规则、本场发布者和比赛管理员名单均为只读。服务端会忽略未变化的冻结字段并拒绝任何其他比赛配置变更，手工构造请求也不能绕过；Hydro 原生的赛后榜单解锁状态仍由其专用操作维护，不属于编辑页比赛信息。插件网页操作产生的校验和权限错误统一使用 Hydro 原生错误类型及 `error.html` 页面，不会进入系统故障页。未结算的比赛仍然可以修改全部原有字段。插件只对正式个人比赛生效，只有 XCPC、IO、IOI 三种类型可以结算；作业、虚拟/练习参赛、旁观参赛、系统 `unrank` 为真的参赛者和取消资格用户不会进入计分集合。比赛详情页直接显示 Hydro `unrank` 状态；字段未设置时显示为参与 Rating 排名。
++比赛开始前勾选 `Rated`，按需要填写 Rating 分段。最低值使用闭区间，最高值使用开区间；未填写时分别使用默认值 `0` 和 `10000`。**比赛一旦完成 Rating 结算，编辑页仍会完整显示全部比赛信息，可修改比赛说明，在 DOMjudge UI 区域单独保存学校校徽和奖牌设置，并可在「气球状态」中设置各题颜色**；标题、赛制、开始/结束时间、题目列表、参赛语言、权限、文件、`Rated` 与 Rating 分段、比赛类型与排序规则、本场发布者和比赛管理员名单均为只读。服务端会忽略未变化的冻结字段并拒绝任何其他比赛配置变更，手工构造请求也不能绕过；Hydro 原生的赛后榜单解锁状态仍由其专用操作维护，不属于编辑页比赛信息。插件网页操作产生的校验和权限错误统一使用 Hydro 原生错误类型及 `error.html` 页面，不会进入系统故障页。未结算的比赛仍然可以修改全部原有字段。插件只对正式个人比赛生效，只有 XCPC、IO、IOI 三种类型可以结算；作业、虚拟/练习参赛、旁观参赛、系统 `unrank` 为真的参赛者和取消资格用户不会进入计分集合。比赛详情页直接显示 Hydro `unrank` 状态；字段未设置时显示为参与 Rating 排名。
+ 
+ ## 流水与重算
+ 
+diff --git a/index.ts b/index.ts
+index a6689a3..b382f2a 100644
+--- a/index.ts
++++ b/index.ts
+@@ -1,4 +1,5 @@
+ import path from 'node:path';
++import { isDeepStrictEqual } from 'node:util';
+ import {
+     ConnectionHandler, ContestModel, ContestNotAttendedError, ContestNotEndedError, ContestNotLiveError, ContestScoreboardHiddenError, Context, db, DocumentModel,
+     DomainModel, Handler, InvalidTokenError, MessageModel, ObjectId, PERM, PRIV, ProblemModel, RecordModel,
+@@ -30,9 +31,10 @@ const settlements = (db as any).collection('rating.settlement');
+ const locks = (db as any).collection('rating.lock');
+ // A normal settlement and each explicit recalculation have their own notification claims.
+ const ratingNotifications = (db as any).collection('rating.notification');
+-// After settlement, users may only edit the contest description. `unlocked` is a runtime scoreboard
+-// state changed by Hydro's dedicated unlock action rather than contest configuration.
+-const SETTLED_MUTABLE_FIELDS = new Set(['content', 'unlocked']);
++// Hydro also updates the scoreboard state through its dedicated unlock action.
++const SETTLED_MUTABLE_FIELDS = new Set(['content', 'balloon', 'unlocked']);
++const DOMJUDGE_DISPLAY_FIELDS = new Set(['showSchools', 'logoTemplate', 'medalMode', 'medals', 'medalPercentages']);
++const SETTLED_EDIT_ERROR = '本场 Rating 已结算，可修改比赛说明、DOMjudge UI 显示设置和气球颜色。';
+ // beginAt/endAt survive an edit round-trip through a float hour duration, so compare them loosely.
+ const SETTLED_TIME_FIELDS = new Set(['beginAt', 'endAt', 'start_time', 'end_time']);
+ const RATING_NOTIFICATION_QUEUED = 'queued';
+@@ -469,6 +471,15 @@ function orderBefore(a: [number, string], b: [number, string]): boolean {
+     return a[1] < b[1];
+ }
+ 
++function isSettledFieldEditable(key: string, next: any, current: any): boolean {
++    if (key !== 'domjudgeUi') return SETTLED_MUTABLE_FIELDS.has(key);
++    if (!next || typeof next !== 'object' || Array.isArray(next)) return false;
++    // The UI saves this object as a whole. Preserve league eligibility and any unknown options.
++    const fields = new Set([...Object.keys(current ?? {}), ...Object.keys(next)]);
++    return [...fields].every((field) => DOMJUDGE_DISPLAY_FIELDS.has(field)
++        || isDeepStrictEqual(next[field], current?.[field]));
++}
++
+ function sameSettledValue(key: string, next: any, current: any): boolean {
+     if (SETTLED_TIME_FIELDS.has(key)) {
+         const nextTime = new Date(next).getTime();
+@@ -519,7 +530,7 @@ async function updateSettledContestDescription(h: Handler) {
+     else h.checkPerm(PERM.PERM_EDIT_CONTEST);
+     const raw: any = { ...(h.args || {}), ...(h.request?.body || {}) };
+     if (raw.operation !== 'update') {
+-        throw new ValidationError('operation', null, 'Rating 已结算的比赛只允许修改比赛说明');
++        throw new ValidationError('operation', null, SETTLED_EDIT_ERROR);
+     }
+     if (typeof raw.content !== 'string') throw new ValidationError('content');
+     const content = Types.Content[0](raw.content);
+@@ -533,7 +544,7 @@ async function updateSettledContestDescription(h: Handler) {
+ async function rejectSettledContestManagementMutation(h: Handler) {
+     const tdoc: any = (h as any).tdoc || await handlerContest(h);
+     if (tdoc && await contestRatingSettled(tdoc)) {
+-        throw new ValidationError('operation', null, 'Rating 已结算的比赛只允许修改比赛说明');
++        throw new ValidationError('operation', null, SETTLED_EDIT_ERROR);
+     }
+ }
+ 
+@@ -1456,13 +1467,12 @@ function patchContestConfig(ctx: Context) {
+         });
+     });
+     ctx.on('contest/before-edit', async (tdoc: any, set: any) => {
+-        // A settled contest only accepts description edits. Unchanged values from legacy/full edit
+-        // forms are removed, while any attempted configuration change uses Hydro's native error page.
++        // Full edit forms may also send unchanged fields from the settled contest.
+         if (await contestRatingSettled(tdoc)) {
+             for (const key of Object.keys(set)) {
+-                if (SETTLED_MUTABLE_FIELDS.has(key)) continue;
++                if (isSettledFieldEditable(key, set[key], tdoc[key])) continue;
+                 if (!sameSettledValue(key, set[key], tdoc[key])) {
+-                    throw new ValidationError(key, null, 'Rating 已结算的比赛只允许修改比赛说明');
++                    throw new ValidationError(key, null, SETTLED_EDIT_ERROR);
+                 }
+                 delete set[key];
+             }
+diff --git a/public/rating-system.css b/public/rating-system.css
+index 9f12df5..ec3267b 100644
+--- a/public/rating-system.css
++++ b/public/rating-system.css
+@@ -772,7 +772,7 @@
+   margin-top: .35rem;
+ }
+ 
+-.rating-settled-edit-form [name^='form_item_']:not([name='form_item_content']) {
++.rating-settled-edit-form [name^='form_item_']:not([name='form_item_content']):not(#domjudge-options *) {
+   pointer-events: none;
+ }
+ 
+diff --git a/public/rating-system.js b/public/rating-system.js
+index 87082a0..27634cb 100644
+--- a/public/rating-system.js
++++ b/public/rating-system.js
+@@ -68,9 +68,10 @@
+     (root || document).querySelectorAll('.rating-settled-edit-form').forEach(function (form) {
+       if (form.getAttribute('data-rating-settled-bound') === '1') return;
+       form.setAttribute('data-rating-settled-bound', '1');
++      var editable = '[name="content"], #domjudge-options [name="dj_show_schools"], #domjudge-options [data-medal-settings] input';
+       var lock = function () {
+         form.querySelectorAll('input, select, textarea').forEach(function (control) {
+-          if (control.getAttribute('name') !== 'content' && !control.disabled) control.disabled = true;
++          if (!control.disabled && !control.matches(editable)) control.disabled = true;
+         });
+       };
+       lock();
+diff --git a/templates/contest_edit.html b/templates/contest_edit.html
+index fd02c22..f4b88b4 100644
+--- a/templates/contest_edit.html
++++ b/templates/contest_edit.html
+@@ -7,7 +7,7 @@
+     <div class="section">
+       <div class="section__body">
+         <blockquote class="note">
+-          <p>本场比赛的 Rating 已结算，现在只允许修改比赛说明；标题、赛制、时间、题目、权限、Rating 设置和比赛管理员等其他信息均已冻结。</p>
++          <p>本场比赛的 Rating 已结算。可在本页保存比赛说明{% if global.Hydro.version['hydro-domjudge-ui'] %}，或在 DOMjudge UI 区域单独保存学校校徽和奖牌设置{% endif %}。要调整各题的气球颜色，请前往<a href="{{ url('contest_balloon', tid=tdoc.docId) }}">{{ _('Balloon Status') }}</a>。</p>
+         </blockquote>
+       </div>
+     </div>
+@@ -246,7 +246,7 @@
+             <div class="columns">
+               {% if page_name == 'contest_edit' %}
+                 <button name="operation" value="update" type="submit" class="rounded primary button">
+-                  {{ _('Update') }}
++                  {{ '保存比赛说明' if ratingSettled else _('Update') }}
+                 </button>
+                 {% if not ratingSettled %}
+                   <button name="operation" value="update" type="submit" formaction="{{ url('contest_create') }}" class="rounded button">
+diff --git a/templates/layout/html5.html b/templates/layout/html5.html
+index 502f62d..b60ee5c 100644
+--- a/templates/layout/html5.html
++++ b/templates/layout/html5.html
+@@ -39,14 +39,14 @@
+       #panel { display: flex; flex-direction: column; }
+     {% endif %}
+   </style>
+-  <script type="text/javascript" src="/rating-system.js?v=1.6.26"></script>
++  <script type="text/javascript" src="/rating-system.js?v=1.6.28-domjudge-1"></script>
+   {% if process.env.DEV %}
+     <script src="/default.theme.js?version={{ global.Hydro.version['ui-default'] }}"></script>
+     <link rel="stylesheet" media="all" href="/theme-{{ global.Hydro.version['ui-default'] }}.css">
+   {% else %}
+     <link rel="stylesheet" media="all" href="{{ UiContext.cdn_prefix }}theme-{{ global.Hydro.version['ui-default'] }}.css">
+   {% endif %}
+-  <link rel="stylesheet" media="all" href="/rating-system.css?v=20261116-dengfeng2">
++  <link rel="stylesheet" media="all" href="/rating-system.css?v=1.6.28-domjudge-1">
+   {% if not isIE(handler.request.headers['user-agent']) and not handler.session.legacy %}
+     <script>
+       var _htmlNode = document.documentElement;

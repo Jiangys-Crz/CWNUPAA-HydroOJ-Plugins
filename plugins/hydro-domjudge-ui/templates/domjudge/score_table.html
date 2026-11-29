@@ -1,0 +1,32 @@
+{% import "partials/scoreboard.html" as native with context %}
+{% import "components/user.html" as users with context %}
+{% if dj.locked and not dj.realtime %}<blockquote class="note">{{ _('Please wait until contest host unfreeze the scoreboard.') }}</blockquote>{% endif %}
+<div class="section__body no-padding overflow-hidden-horizontal">
+<table class="data-table">
+  <thead><tr>{% for col in rows[0] %}<th scope="col" class="col--{{ col.type }}">
+    {% if col.type == 'problem' and col.raw %}<a href="{{ url('problem_detail', pid=col.raw, query={tid:tid}) }}" title="{{ pdict[col.raw].title }}">{{ col.value }}<br>{{ pdict[col.raw].nAccept or 0 }}/{{ pdict[col.raw].nSubmit or 0 }}</a>
+    {% else %}{{ col.value|string|nl2br|safe }}{% endif %}
+  </th>{% endfor %}</tr></thead>
+  <tbody>{% for row in rows %}{% if not loop.first %}
+    {% set uid = row[dj.teamColumn].raw %}{% set own = uid == dj.uid %}{% set u = udict[uid] %}
+    <tr{% if own %} aria-current="true"{% endif %}>{% for col in row %}{% set header = rows[0][loop.index0] %}
+      <td class="col--{{ header.type }}"{% if col.style %} style="{{ col.style }}"{% endif %}>
+      {% if col.type == 'rank' %}{{ ui.medal(dj.medals[uid]) }}{{ '*' if col.value == '0' else col.value }}
+      {% elif col.type == 'user' %}
+        {{ ui.logo(dj.schools[uid]) }}
+        {% if dj.rankColumn >= 0 %}{{ ui.category(row[dj.rankColumn].value == '0') }}{% endif %}
+        {% if u.teamMembers %}{{ u.displayName }}<br><small>{% for id in u.teamMembers %}{{ users.render_inline(udict[id], avatar=false, badge=false) }}{{ ', ' if not loop.last }}{% endfor %}</small>
+        {% else %}{{ users.render_inline(u, badge=false) }}{% endif %}
+        {% if dj.schools[uid] %}<span class="dj-board-school">{{ dj.schools[uid].school }}</span>{% endif %}
+      {% elif header.type == 'problem' and header.raw %}
+        {% set cell %}{% if col.type == 'records' %}{% for r in col.raw %}{{ '/' if not loop.first }}{{ native.renderRecord(r, false) }}{% endfor %}
+          {% elif col.type == 'record' %}{{ native.renderRecord(col, false) }}{% else %}{{ col.value|string|nl2br|safe }}{% endif %}{% endset %}
+        {% set p = dj.problems[tdoc.pids.indexOf(header.raw)] %}
+        {% if p and ((own and dj.canViewOwnRuns) or (dj.canViewRuns and col.raw)) %}
+          {% call ui.runsLink(uid, u.displayName or u.uname, p) %}{{ cell|safe }}{% endcall %}
+        {% else %}{{ cell|safe }}{% endif %}
+      {% else %}<span title="{{ col.hover }}">{{ col.value|string|nl2br|safe }}</span>{% endif %}
+      </td>
+    {% endfor %}</tr>
+  {% endif %}{% endfor %}{% if rows.length == 1 %}<tr><td class="dj-no-teams" colspan="{{ rows[0].length }}">No teams to display.</td></tr>{% endif %}</tbody>
+</table></div>

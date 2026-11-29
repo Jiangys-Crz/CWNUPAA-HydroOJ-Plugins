@@ -1,0 +1,61 @@
+School logos: 学校校徽
+Show school names and logos on Home and Scoreboard: 在 Home 和 Scoreboard 显示学校名称和校徽
+Show school names and logos from the shared library on Home and Scoreboard.: 在队伍首页和榜单显示学校名称与共享校徽库中的校徽。
+School logo URL template (optional): 校徽网址模板（可选）
+Unofficial team (unranked): 打星队，不占正式名次和奖牌名额
+domjudge_schools: 学校校徽库
+School logo library: 学校校徽库
+Manage school logos: 管理学校校徽
+Import school logos and aliases once for all contests.: 批量导入校徽和学校别名，所有比赛共用。
+Logos come from the shared school library in System Settings.: 校徽来自「系统设置」中的共享学校校徽库。
+Name each image after its school and upload the images together as a ZIP. PNG, JPEG, WebP, GIF and SVG are supported.: 用学校全名给图片命名，将所有图片打成一个 ZIP 上传。支持 PNG、JPEG、WebP、GIF 和 SVG。
+To keep existing filenames or match abbreviations, include a UTF-8 schools.csv. Paths are relative to the CSV. Separate aliases with |.: 如需保留现有文件名或匹配学校简称，在 ZIP 中加入 UTF-8 编码的 schools.csv。图片路径相对于 CSV，多个别名用竖线 | 分隔。
+Matching schools are updated. Omitting the aliases column keeps existing aliases. An empty aliases cell clears them.: 同名学校会更新校徽。省略 aliases 列会保留现有别名，留空某一行的 aliases 单元格会清除该校别名。
+'Added {0}, updated {1}, unchanged {2}.': '新增 {0} 所，更新 {1} 所，未变更 {2} 所。'
+Logo ZIP: 校徽 ZIP 文件
+Import logos: 导入校徽
+CSV template: CSV 模板
+'ZIP limit: 64 MiB, 2,000 files, 2 MiB per file.': ZIP 文件及解压总量各限 64 MiB，最多 2000 个文件，单个文件不超过 2 MiB。
+Image URL: 图片网址
+'For schools without an uploaded logo, {school} is replaced by the URL-encoded profile school name.': '用于补充尚无校徽的学校，{school} 会替换为经过 URL 编码的用户资料学校名称。'
+Save URL template: 保存网址模板
+URL template saved.: 网址模板已保存。
+'Schools ({0})': '学校（{0}）'
+School name or alias: 学校名称或别名
+Aliases: 别名
+Logo: 校徽
+No matching schools.: 没有匹配的学校。
+No school logos have been imported yet.: 还没有导入校徽。
+'Invalid school name or alias "{0}".': '学校名称或别名无效：“{0}”。'
+'Invalid path in the ZIP: {0}': 'ZIP 中的路径无效：{0}'
+'Invalid file size: {0}': '文件大小无效：{0}'
+'Invalid UTF-8 CSV: {0}': 'CSV 格式错误，请使用 UTF-8 编码：{0}'
+The CSV header must be school,filename or school,filename,aliases.: CSV 表头应为 school,filename 或 school,filename,aliases。
+'Duplicate image in schools.csv: {0}': 'schools.csv 中图片重复：{0}'
+'Image format or dimensions do not match the filename: {0}': '图片格式或尺寸无效，请检查文件及扩展名：{0}'
+'Duplicate ZIP filename: {0}': 'ZIP 中的文件名重复：{0}'
+Include only one schools.csv in the ZIP.: ZIP 中只应有一份 schools.csv。
+'Unsupported file in ZIP: {0}': 'ZIP 中包含不支持的文件：{0}'
+'Image listed in schools.csv is missing: {0}': '找不到 schools.csv 中列出的图片：{0}'
+Include at least one school logo in the ZIP.: ZIP 中至少要有一张校徽图片。
+'Could not read ZIP: {0}': '无法读取 ZIP：{0}'
+'The name "{0}" matches both "{1}" and "{2}".': '名称“{0}”同时匹配“{1}”和“{2}”，请修正后重新导入。'
+'More than one image is assigned to "{0}".': '学校“{0}”对应多张图片，请指定唯一校徽。'
+Choose a ZIP file.: 请选择一个 ZIP 文件。
+'Use an HTTP(S) image URL containing {school}.': '请填写包含 {school} 的 HTTP(S) 图片网址。'
+Gold medals: 金牌名额
+Silver medals: 银牌名额
+Bronze medals: 铜牌名额
+DOMjudge medal allocation: DOMjudge 奖牌分配
+Fixed counts: 固定名额
+Percentages: 按百分比
+Gold (%): 金牌比例（%）
+Silver (%): 银牌比例（%）
+Bronze (%): 铜牌比例（%）
+Each tier rounds up from the number of ranked teams with a positive score. Ties share the higher medal. Percentages may total up to 100%.: 按总榜上有成绩的正式队伍数计算，各档分别向上取整，并列同获较高档奖牌。三档合计最多 100%。
+Save DOMjudge UI settings: 保存 DOMjudge UI 设置
+DOMjudge UI settings saved.: DOMjudge UI 设置已保存。
+Medals go to ranked teams with a positive score in scoreboard order. Set a count to 0 to disable that medal.: 按榜单顺序给有成绩的正式队伍发放奖牌，某档名额填 0 即可关闭该档奖牌。
+domjudge_booklet_editor: 比赛题面 PDF
+'Sample Input {0}': '输入样例{0}'
+'Sample Output {0}': '输出样例{0}'

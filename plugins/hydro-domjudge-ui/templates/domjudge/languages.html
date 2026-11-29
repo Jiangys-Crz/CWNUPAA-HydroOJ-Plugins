@@ -1,0 +1,9 @@
+{% extends "domjudge/base.html" %}
+{% block title %}Languages{% endblock %}
+{% block content %}
+<section class="dj-languages"><h1>Allowed Languages</h1>
+  <div>{% for lang in dj.languages %}<article><h2>{{ lang.label }}</h2>
+    <ul aria-label="File extensions">{% for ext in lang.extensions.split(' ') %}<li>.{{ ext }}</li>{% endfor %}</ul>
+  </article>{% endfor %}</div>
+</section>
+{% endblock %}
