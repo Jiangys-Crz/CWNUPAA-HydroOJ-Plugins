@@ -1,5 +1,5 @@
 import { ContestModel, getAlphabeticId, ObjectId, ProblemModel, RecordModel, SettingModel, UserModel, type Context } from 'hydrooj';
-import { digest, duration, entityKey, hydroVerdicts, judgementTypes, type CcsObject, type CcsState } from './core';
+import { digest, duration, entityKey, freezeCutoff, hydroVerdicts, judgementTypes, type CcsObject, type CcsState } from './core';
 import { addCcsRuns } from './runs';
 import { ccsOrganizationIds } from './organizations';
 import { ccsSetting } from './settings';
@@ -74,10 +74,11 @@ export async function readHydroCcsState(domainId: string, tid: ObjectId, visibil
     const add = (type: string, data: CcsObject) => state.set(entityKey(type, ['contest', 'state'].includes(type) ? null : data.id), data);
     add('contest', contestObject(contest));
     const oldState = previous.get('state/');
+    const cutoff = freezeCutoff(contest.lockAt);
     add('state', { started: now >= contest.beginAt ? contest.beginAt.toISOString() : null,
         ended: now >= contest.endAt ? contest.endAt.toISOString() : null,
-        frozen: contest.lockAt && now > contest.lockAt ? contest.lockAt.toISOString() : null,
-        thawed: contest.lockAt && contest.unlocked && now > contest.lockAt ? oldState?.thawed || now.toISOString() : null,
+        frozen: contest.lockAt && cutoff && now > cutoff ? contest.lockAt.toISOString() : null,
+        thawed: contest.lockAt && contest.unlocked && cutoff && now > cutoff ? oldState?.thawed || now.toISOString() : null,
         finalized: null, end_of_updates: null });
     for (const row of judgementTypes) add('judgement-types', row);
     for (const id of new Set([...Object.keys(SettingModel.langs || {}).filter(id => !SettingModel.langs[id]?.disabled), ...records.map(row => row.lang || 'unknown')])) {
@@ -124,7 +125,7 @@ export async function readHydroCcsState(domainId: string, tid: ObjectId, visibil
                 x_hydro_testcase_order: [...(previous.get(`problems/${pid}`)?.x_hydro_testcase_order || [])].slice(0, count) } : {}),
             color: colorName || color || null, rgb: /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(color) ? color : null });
     }
-    const frozen = visibility === 'broadcast' && contest.lockAt && now > contest.lockAt && !contest.unlocked;
+    const frozen = visibility === 'broadcast' && cutoff !== null && now > cutoff && !contest.unlocked;
     for (const record of records) {
         const id = record._id.toHexString(), entry = journal.get(id), uid = entry?.uid ?? owner.get(record.uid);
         const submittedAt = record._id.getTimestamp();
@@ -133,7 +134,7 @@ export async function readHydroCcsState(domainId: string, tid: ObjectId, visibil
         add('submissions', { id, team_id: teamId, problem_id: String(record.pid), language_id: record.lang || 'unknown',
             time: submittedAt.toISOString(), contest_time: duration(+submittedAt - +contest.beginAt),
             x_hydro_order: entry?.order ?? null, x_hydro_username: users[record.uid]?._id === record.uid ? users[record.uid].uname : '' });
-        const withheld = frozen && contest.lockAt && submittedAt > contest.lockAt;
+        const withheld = frozen && cutoff !== null && submittedAt > cutoff;
         // The native scoreboard is based on the journal. Record and journal
         // updates are not atomic: wait for the journal when a result is newer.
         const judgementId = `hydro-${id}`, old = previous.get(`judgements/${judgementId}`);

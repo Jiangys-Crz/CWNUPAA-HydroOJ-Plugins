@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { applyCcsChange, ccsTypes, diffCcsState, digest, type CcsChange, type CcsState } from './core';
+import { applyCcsChange, diffCcsState, digest, type CcsChange, type CcsState } from './core';
 
 export type CcsCommit = { _id: string; scope: string; revision: number; batch: string; count: number; pages: number; observedAt: Date };
 export interface CcsRepository {
@@ -14,19 +14,6 @@ export interface CcsRepository {
 const pageSize = 200;
 type Snapshot = { revision: number; state: CcsState; observedAt: Date };
 export const ccsToken = (scope: string, revision: number, index: number) => `${digest(scope).slice(0, 24)}.${revision}.${index}`;
-
-export function snapshotEvents(state: CcsState, token: string): CcsChange[] {
-    const out: CcsChange[] = [];
-    for (const type of ccsTypes) {
-        const prefix = `${type}/`;
-        for (const [key, data] of state.entries()) {
-            if (!key.startsWith(prefix)) continue;
-            const id = key.slice(prefix.length) || null;
-            out.push({ type, id, data, token });
-        }
-    }
-    return out;
-}
 
 /** A commit is a single Mongo insert with unique _id=scope/revision. All event
  * chunks are immutable and written first. Concurrent workers race only on this
@@ -72,13 +59,6 @@ export class CcsFeedStore {
         const task = this.refreshOnce(scope, contestId, visibility, source).finally(() => { this.running.delete(scope); });
         this.running.set(scope, task);
         return task;
-    }
-
-    async headToken(scope: string, revision: number): Promise<string | null> {
-        if (revision < 1) return null;
-        const [commit] = await this.repository.commits(scope, revision, revision);
-        if (!commit || commit.count < 1) return null;
-        return ccsToken(scope, commit.revision, commit.count - 1);
     }
 
     private async refreshOnce(scope: string, contestId: string, visibility: 'admin' | 'broadcast', source: (previous: CcsState) => Promise<CcsState>) {

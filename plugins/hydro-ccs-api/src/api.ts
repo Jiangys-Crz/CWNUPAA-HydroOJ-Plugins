@@ -1,8 +1,8 @@
 import { Readable } from 'node:stream';
 import { Context, ContestModel, db, ForbiddenError, Handler, ObjectId, PERM, PRIV } from 'hydrooj';
 import { ccsApiKeyAuthorized, ccsBasicAuthorized, ccsContestAllowlist } from './auth';
-import { ccsTypes, duration, entities, hydroStandings, maskBroadcastEvent, type CcsChange } from './core';
-import { CcsFeedStore, snapshotEvents, type CcsCommit, type CcsRepository } from './store';
+import { ccsTypes, duration, entities, freezeCutoff, hydroStandings, maskBroadcastEvent, type CcsChange } from './core';
+import { CcsFeedStore, type CcsCommit, type CcsRepository } from './store';
 import { CcsError, contestObject, getCcsContest, readHydroCcsState } from './source';
 import { PLUGIN_VERSION } from './version';
 import { ccsSetting as setting } from './settings';
@@ -196,16 +196,7 @@ export function registerCcsApi(ctx: Context) {
                             do {
                                 if (self.authenticate(domainId, contestId) !== visibility) throw new CcsError(403, 'CCS authorization changed');
                                 const contest = await getCcsContest(domainId, tid);
-                                const lockAt = visibility === 'broadcast' && contest.lockAt && !contest.unlocked ? contest.lockAt : null;
-                                if (!streaming && token === null && through > 100) {
-                                    const headToken = await store.headToken(scope, through);
-                                    if (headToken) {
-                                        for (const event of snapshotEvents(current.state, headToken)) {
-                                            yield `${JSON.stringify(maskBroadcastEvent(event, lockAt))}\n`;
-                                        }
-                                        break;
-                                    }
-                                }
+                                const lockAt = visibility === 'broadcast' && !contest.unlocked ? freezeCutoff(contest.lockAt) : null;
                                 let authCounter = 0;
                                 for await (const event of store.events(scope, token, through)) {
                                     if ((authCounter++ & 255) === 0) self.authenticate(domainId, contestId);
@@ -284,7 +275,7 @@ export function registerCcsApi(ctx: Context) {
                 ? 'broadcast' : 'admin';
             const scope = scopeFor(domainId, contestId, visibility);
             const current = await refresh(domainId, tid, visibility);
-            const lockAt = visibility === 'broadcast' && contest.lockAt && !contest.unlocked ? contest.lockAt : null;
+            const lockAt = visibility === 'broadcast' && !contest.unlocked ? freezeCutoff(contest.lockAt) : null;
             const filename = `event-feed-${contestId}${visibility === 'broadcast' ? '-frozen' : ''}.ndjson`;
             this.response.template = undefined;
             this.response.type = 'application/x-ndjson';

@@ -1113,3 +1113,86 @@ test('unknown test counts, unavailable cases and invalid case reports never fabr
     assert.equal(f.calls.length, before);
     f.dispose();
 });
+
+test('non-streaming event-feed beyond 100 revisions remains resumable after the first event', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: +at(2000) });
+    const f = fixture();
+    await readFeed(f, false);
+    for (let i = 1; i <= 104; i++) {
+        f.contest.title = `XCPC 公开测试 #${i}`;
+        await f.get('state');
+    }
+    const full = await readFeed(f, false);
+    assert.ok(full.length > 105);
+    assert.equal(new Set(full.map(event => event.token)).size, full.length, 'each event must carry its own unique resumable token');
+    const resumed = await readFeed(f, false, full[0].token);
+    assert.deepEqual(resumed, full.slice(1));
+    assert.ok(resumed.some(event => event.type === 'teams'));
+    assert.ok(resumed.some(event => event.type === 'problems'));
+    assert.ok(resumed.some(event => event.type === 'judgements'));
+    f.dispose();
+});
+
+test('initial admin bootstrap short-circuits unavailable rank calculation without quadratic rescoring', () => {
+    const start = Date.parse('2026-06-01T00:00:00.000Z');
+    const state = new Map([
+        ['contest/', { id: tid, start_time: new Date(start).toISOString(), x_hydro_rules: 'HYDRO_ACM_V1' }],
+        ['state/', { started: new Date(start).toISOString(), ended: null, frozen: null, thawed: null, finalized: null, end_of_updates: null }],
+    ]);
+    for (let p = 1; p <= 5; p++) state.set(`problems/${p}`, { id: String(p), label: String.fromCharCode(64 + p), ordinal: p - 1, name: `P${p}` });
+    for (let u = 1; u <= 50; u++) state.set(`teams/t${u}`, { id: `t${u}`, name: `Team ${u}`, group_ids: ['participants'], hidden: false });
+    for (let i = 0; i < 500; i++) {
+        const subId = `s${String(i).padStart(4, '0')}`;
+        const teamId = `t${(i % 50) + 1}`;
+        const problemId = String((i % 5) + 1);
+        state.set(`submissions/${subId}`, { id: subId, team_id: teamId, problem_id: problemId, time: new Date(start + (i + 1) * 1000).toISOString(), x_hydro_order: i, x_hydro_username: teamId });
+        state.set(`judgements/hydro-${subId}`, { id: `hydro-${subId}`, submission_id: subId, judgement_type_id: 'AC', x_hydro_status: 1, x_hydro_journal_status: 1 });
+    }
+    const t0 = Date.now();
+    const { changes } = diffCcsState(new Map(), state, { contestId: tid, visibility: 'admin', observedAt: new Date(start + 600_000), initial: true });
+    const elapsedMs = Date.now() - t0;
+    const judgements = changes.filter(c => c.type === 'judgements');
+    assert.equal(judgements.length, 500);
+    assert.ok(judgements.every(c => c.data.x_hydro_rank.status === 'UNAVAILABLE'
+        && c.data.x_hydro_rank.reason === 'CCS_INITIAL_SNAPSHOT'
+        && c.data.x_hydro_rank.provenance.beforeStateHash === null
+        && c.data.x_hydro_rank.provenance.afterStateHash === null));
+    assert.ok(elapsedMs < 2000, `bootstrap took unexpectedly long: ${elapsedMs}ms`);
+});
+
+test('broadcast freeze boundary aligns with hydro-domjudge-ui when installed', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: +at(100) });
+    const prevAddons = global.addons;
+    global.addons = { ...(prevAddons || {}), 'hydro-domjudge-ui': '/opt/hydro-domjudge-ui' };
+    const f = fixture();
+    try {
+        f.contest.lockAt = at(100);
+        f.records[0].testCases = [testCase(1)];
+        const state = (await f.get('state')).response.body;
+        assert.equal(state.frozen, at(100).toISOString(), 'freeze starts inclusively at lockAt when hydro-domjudge-ui is active');
+        const judgements = (await f.get('judgements')).response.body;
+        assert.equal(judgements.find(j => j.id === `hydro-${oid(100)}`).judgement_type_id, null, 'submission at exact lockAt is masked');
+        assert.deepEqual((await f.get('runs')).response.body, []);
+        const board = (await f.get('scoreboard')).response.body;
+        assert.equal(board.rows.find(r => r.team_id === 'team01').score.num_solved, 0);
+        const feed = await readFeed(f, false);
+        assert.ok(feed.filter(e => e.type === 'judgements' && e.id === `hydro-${oid(100)}`).every(e => e.data.judgement_type_id === null));
+        // Admin download route with broadcast view applies the same inclusive cutoff.
+        const Download = f.routes.get('/contest/:tid/event-feed');
+        const dl = new Download();
+        dl.user = { hasPriv: () => true, own: () => true, hasPerm: () => true };
+        dl.args = { view: 'broadcast' };
+        await dl.get({ domainId: 'acm', tid });
+        let dlText = '';
+        for await (const chunk of dl.response.body) dlText += chunk.toString();
+        const dlEvents = dlText.trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+        assert.ok(dlEvents.filter(e => e.type === 'judgements' && e.id === `hydro-${oid(100)}`).every(e => e.data.judgement_type_id === null));
+        // A submission strictly before lockAt (at 99s) remains visible.
+        f.contest.lockAt = at(101);
+        assert.equal((await f.get('judgements')).response.body.find(j => j.id === `hydro-${oid(100)}`).judgement_type_id, 'AC');
+        assert.equal((await f.get('runs')).response.body.length, 1);
+    } finally {
+        f.dispose();
+        if (prevAddons === undefined) delete global.addons; else global.addons = prevAddons;
+    }
+});

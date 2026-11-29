@@ -18,6 +18,20 @@ export function duration(milliseconds: number) {
 export const hydroVerdicts: Record<number, string> = { 1: 'AC', 2: 'WA', 3: 'TLE', 4: 'MLE', 5: 'OLE', 6: 'RTE', 7: 'CE', 8: 'SE', 9: 'NO', 10: 'FAILED', 11: 'HK', 30: 'IGN', 31: 'FE' };
 export const judgementTypes = Object.entries(hydroVerdicts).map(([status, id]) => ({ id, name: id, solved: id === 'AC', penalty: ![1, 7, 9, 31].includes(Number(status)) }));
 
+export function inclusiveFreezeBoundary() {
+    const g = globalThis as { addons?: Record<string, unknown>; Hydro?: { version?: Record<string, unknown> } };
+    return Boolean(g.addons?.['hydro-domjudge-ui'] || g.addons?.['trccpc-cloud']
+        || g.Hydro?.version?.['hydro-domjudge-ui'] || g.Hydro?.version?.['trccpc-cloud']);
+}
+
+// Standalone Hydro freezes strictly after lockAt; hydro-domjudge-ui and
+// trccpc-cloud freeze starting at lockAt itself (inclusive). Subtracting 1 ms
+// keeps the exclusive/inclusive cutoff identical across resources and replay.
+export function freezeCutoff(lockAt: Date | null | undefined, inclusive = inclusiveFreezeBoundary()): Date | null {
+    if (!lockAt) return null;
+    return inclusive ? new Date(+lockAt - 1) : lockAt;
+}
+
 // Reapply the current freeze to historical broadcast events as well. This
 // prevents a replay from exposing old results after an organizer moves the
 // freeze earlier or locks an already thawed contest again.
@@ -102,19 +116,30 @@ export function diffCcsState(previous: CcsState, next: CcsState, scope: { contes
         const change = { type, id: ['contest', 'state'].includes(type) ? null : String(data.id), data };
         if (type === 'judgements' && data.judgement_type_id && scope.visibility === 'admin') {
             const submission = working.get(`submissions/${data.submission_id}`);
-            const before = hydroStandings(working);
-            applyCcsChange(working, change);
-            const after = hydroStandings(working);
-            const a = before.find(row => row.team_id === submission?.team_id), b = after.find(row => row.team_id === submission?.team_id);
-            const available = !scope.initial && a && b && !a.x_unranked && !b.x_unranked && before.every(row => row.x_unranked || row.x_order_reliable) && after.every(row => row.x_unranked || row.x_order_reliable);
-            data.x_hydro_rank = { version: 1, status: available ? 'AVAILABLE' : 'UNAVAILABLE',
-                source: 'HYDRO_CCS_OBSERVED_ORDER', beforeRank: available ? a.rank : null, afterRank: available ? b.rank : null,
-                observedAt: scope.observedAt.toISOString(), reason: available ? undefined : scope.initial ? 'CCS_INITIAL_SNAPSHOT' : 'UNRANKED_OR_JOURNAL_ORDER_UNAVAILABLE',
-                provenance: { contestId: scope.contestId, teamId: submission?.x_hydro_username || '', ccsTeamId: submission?.team_id,
-                    submissionId: data.submission_id, judgementId: data.id, verdict: data.judgement_type_id,
-                    rules: 'HYDRO_ACM_V1', visibility: 'UNFROZEN_ADMIN', ordering: 'CCS_PERSISTED_OBSERVATION_ORDER',
-                    beforeStateHash: digest(before), afterStateHash: digest(after),
-                    caveat: 'Ranks bracket this CCS observation, not the original Hydro database transaction.' } };
+            if (scope.initial) {
+                data.x_hydro_rank = { version: 1, status: 'UNAVAILABLE',
+                    source: 'HYDRO_CCS_OBSERVED_ORDER', beforeRank: null, afterRank: null,
+                    observedAt: scope.observedAt.toISOString(), reason: 'CCS_INITIAL_SNAPSHOT',
+                    provenance: { contestId: scope.contestId, teamId: submission?.x_hydro_username || '', ccsTeamId: submission?.team_id,
+                        submissionId: data.submission_id, judgementId: data.id, verdict: data.judgement_type_id,
+                        rules: 'HYDRO_ACM_V1', visibility: 'UNFROZEN_ADMIN', ordering: 'CCS_PERSISTED_OBSERVATION_ORDER',
+                        beforeStateHash: null, afterStateHash: null,
+                        caveat: 'Ranks bracket this CCS observation, not the original Hydro database transaction.' } };
+            } else {
+                const before = hydroStandings(working);
+                applyCcsChange(working, change);
+                const after = hydroStandings(working);
+                const a = before.find(row => row.team_id === submission?.team_id), b = after.find(row => row.team_id === submission?.team_id);
+                const available = a && b && !a.x_unranked && !b.x_unranked && before.every(row => row.x_unranked || row.x_order_reliable) && after.every(row => row.x_unranked || row.x_order_reliable);
+                data.x_hydro_rank = { version: 1, status: available ? 'AVAILABLE' : 'UNAVAILABLE',
+                    source: 'HYDRO_CCS_OBSERVED_ORDER', beforeRank: available ? a.rank : null, afterRank: available ? b.rank : null,
+                    observedAt: scope.observedAt.toISOString(), reason: available ? undefined : 'UNRANKED_OR_JOURNAL_ORDER_UNAVAILABLE',
+                    provenance: { contestId: scope.contestId, teamId: submission?.x_hydro_username || '', ccsTeamId: submission?.team_id,
+                        submissionId: data.submission_id, judgementId: data.id, verdict: data.judgement_type_id,
+                        rules: 'HYDRO_ACM_V1', visibility: 'UNFROZEN_ADMIN', ordering: 'CCS_PERSISTED_OBSERVATION_ORDER',
+                        beforeStateHash: digest(before), afterStateHash: digest(after),
+                        caveat: 'Ranks bracket this CCS observation, not the original Hydro database transaction.' } };
+            }
         }
         changes.push(change); applyCcsChange(working, change);
     }
