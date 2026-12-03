@@ -1,0 +1,13 @@
+{% extends "layout/basic.html" %}
+{% block content %}
+<div class="row"><div class="medium-9 medium-centered columns">
+  <div class="section">
+    <div class="section__header"><h1 class="section__title">暂无可推荐的题目</h1></div>
+    <div class="section__body typo">
+      <p>当前筛选范围内，没有你尚未通过且已评定 Rating 的公开题目。</p>
+      <a class="button" href="{{ url('problem_main', query={q:qs}) if qs else url('problem_main') }}">返回题库</a>
+      {% if qs %}<a class="button" href="{{ url('problem_random') }}">清除筛选再试</a>{% endif %}
+    </div>
+  </div>
+</div></div>
+{% endblock %}

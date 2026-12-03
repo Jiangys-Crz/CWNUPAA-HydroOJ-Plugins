@@ -12,6 +12,8 @@ import { buildContestBoard } from './lib/contest-board';
 import { getProfileRatingHistory } from './lib/profile-history';
 import { prepareRecordConnection, prepareRecordSearch } from './lib/record-search';
 import { installProblemRatingService } from './lib/problem-rating-service';
+import { expandPracticeCategories, practiceCategories } from './lib/practice-categories';
+import { installPracticeLucky } from './lib/practice-lucky';
 import { BotApiConfig, installBotApi } from './lib/bot-api';
 
 export const Config = Schema.object({
@@ -1696,6 +1698,13 @@ async function saveContestRatingConfig(h: Handler) {
 
 export async function apply(ctx: Context, config: BotApiConfig = {}) {
     clearOwnLoadWarning();
+    ctx.on('handler/before/ProblemMain', (h: any) => {
+        if (h.domain._id === 'system') h.practiceCategories = practiceCategories;
+    });
+    ctx.on('problem/list', (query: any, handler: any) => {
+        if (handler?.domain?._id === 'system') expandPracticeCategories(query);
+    });
+    installPracticeLucky(ctx, { ProblemModel, RecordModel, PRIV, STATUS, getRatingState });
     await installBotApi(ctx, { db, Handler, ContestModel, DocumentModel, RecordModel, UserModel, STATUS, ratingVisual }, config);
     problemRatings = await installProblemRatingService(ctx, {
         db, DocumentModel, ProblemModel, ContestModel, RecordModel, DomainModel, ObjectId, STATUS, Schema, ScheduleModel,

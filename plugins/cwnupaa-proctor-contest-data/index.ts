@@ -1,5 +1,5 @@
 import yaml from 'js-yaml';
-import { BadRequestError, ContestModel, Context, getAlphabeticId, Handler, NotFoundError, ObjectId, param, ProblemModel, RecordModel, Types, UserModel } from 'hydrooj';
+import { BadRequestError, ContestModel, Context, ForbiddenError, getAlphabeticId, Handler, NotFoundError, ObjectId, param, ProblemModel, RecordModel, Types, UserModel } from 'hydrooj';
 import { problemFullScore } from './problem-score';
 
 const PAGE_SIZE = 50;
@@ -50,14 +50,16 @@ async function sourceProblem(problem: any) {
  * this API-key-only service includes source code for the selected exam accounts.
  * Pagination scans by immutable record ID and repeats from the start so old
  * rejudges/ignored records are observed without relying on a missing updatedAt. */
-export function registerBoardContest(ctx: Context, authorize: (handler: Handler, body: Record<string, unknown>) => void) {
+export function apply(ctx: Context) {
     class ProctorBoardContestHandler extends Handler {
         noCheckPermView = true;
 
         @param('tid', Types.ObjectId)
         async post({ domainId }, tid: ObjectId) {
             const body = this.request.body || {};
-            authorize(this, body);
+            const auth = ctx.get('cwnupaa.proctorAuth');
+            if (typeof auth?.authorizeServiceRequest !== 'function') throw new ForbiddenError('Hydro proctor authentication unavailable.');
+            auth.authorizeServiceRequest(this);
             const broadcast = body.broadcast === true;
             const statistics = broadcast && body.statistics === true;
             const pageSize = broadcast ? BROADCAST_PAGE_SIZE : PAGE_SIZE;
@@ -123,5 +125,4 @@ export function registerBoardContest(ctx: Context, authorize: (handler: Handler,
         }
     }
     ctx.Route('cwnupaa_proctor_board_contest', '/api/proctor/board-contest/:tid', ProctorBoardContestHandler);
-    return ProctorBoardContestHandler;
 }

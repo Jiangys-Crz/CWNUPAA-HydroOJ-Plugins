@@ -36,12 +36,11 @@ function fixture() {
     const contest = { rule: 'acm', pids: [9, 10], beginAt: new Date('2026-11-09T02:00:00Z'), endAt: new Date('2026-11-09T07:00:00Z') };
     const problems = [{ docId: 9, title: 'Same title', config: { time: '2s', memory: '1gb', subtasks: [{ score: 120 }, { score: 80 }] } },
         { docId: 10, title: 'Same title', config: JSON.stringify({ time: '500ms', memory: '65536kb' }) }];
-    const calls = [], hooks = {};
+    const calls = [];
     let available = true;
     const hydro = { Handler, ObjectId, Context: class {}, ConnectionHandler: class {}, Types: { ObjectId: {} }, param: () => () => {},
         BadRequestError: Error, NotFoundError: Error, ForbiddenError: Error, CreateError: () => Error, PERM: {}, PRIV: {},
         getAlphabeticId: index => String.fromCharCode(65 + index),
-        db: { collection: () => ({ createIndex: async () => {}, findOne: async () => { throw new Error('browser protection intercepted service'); } }) },
         ContestModel: { get: async (domain, id) => { calls.push(['contest', domain, id]); return available ? contest : null; } },
         ProblemModel: { getMulti: (domain, filter) => { calls.push(['problems', domain, filter]); return { toArray: async () => problems }; },
             get: async (domain, pid, projection, raw) => { assert.equal(raw, true); calls.push(['reference', domain, pid]); return problems.find(p => p.docId === pid); } },
@@ -54,19 +53,28 @@ function fixture() {
             limit(size) { assert.ok([51, 251].includes(size)); found = found.slice(0, size); return this; }, toArray: async () => found };
         } },
     };
-    const ctx = { Route: () => {}, on: (name, cb) => { hooks[name] = cb; } };
-    const authorize = handler => { if (handler.request.headers['x-proctor-api-key'] !== 'key') throw new Error('invalid api key'); };
-    const BoardHandler = load('board-contest.ts', hydro).registerBoardContest(ctx, authorize);
-    load('browser-contest.ts', hydro).registerBrowserContest(ctx, authorize, handler => handler instanceof BoardHandler);
+    let BoardHandler;
+    const auth = { authorizeServiceRequest(handler) {
+        if (handler.request.headers['x-proctor-api-key'] !== 'key') throw new Error('invalid api key');
+    } };
+    const ctx = {
+        get(name) { assert.equal(name, 'cwnupaa.proctorAuth'); return auth; },
+        Route(name, route, handler) {
+            assert.equal(name, 'cwnupaa_proctor_board_contest');
+            assert.equal(route, '/api/proctor/board-contest/:tid');
+            assert.equal(BoardHandler, undefined);
+            BoardHandler = handler;
+        },
+    };
+    load('index.ts', hydro).apply(ctx);
     const handler = new BoardHandler();
     handler.request.headers['x-proctor-api-key'] = 'key';
     handler.request.body = { since: '2026-11-09T01:00:00Z', until: '2026-11-09T08:00:00Z', after: null, usernames: ['team01'] };
     const read = async () => { await handler.post({ domainId: 'xcpc' }, tid); return handler.response.body.data; };
-    return { handler, rows, contest, problems, calls, hooks, read, unavailable: () => { available = false; } };
+    return { handler, rows, contest, problems, calls, ctx, read, unavailable: () => { available = false; } };
 }
 test('authenticated native export preserves code, units and full score, and paginates with stable IDs', async () => {
-    const { handler, calls, hooks, read } = fixture();
-    await hooks['handler/create/http'](handler);
+    const { handler, calls, read } = fixture();
     const first = await read();
     assert.equal(first.records.length, 50); assert.equal(first.nextAfter, first.records[49].id);
     assert.deepEqual(first.problems.map(p => [p.label, p.hydroScore, p.timeLimitMs, p.memoryLimitMb]), [['A', 200, 2000, 1024], ['B', 100, 500, 64]]);
@@ -182,4 +190,12 @@ test('referenced problem configurations and per-case limits retain the contest i
     assert.equal(page.problems[1].hydroScore, 200); assert.equal(page.problems[1].timeLimitMs, 4000); assert.equal(page.problems[1].memoryLimitMb, 2048);
     problems[0].reference = { domainId: 'bank', pid: 10 };
     await assert.rejects(read(), /circular/);
+});
+test('missing or older authentication service fails closed before any contest data lookup', async () => {
+    const { ctx, calls, read } = fixture();
+    for (const service of [undefined, {}]) {
+        ctx.get = () => service;
+        await assert.rejects(read(), /authentication unavailable/);
+        assert.equal(calls.length, 0);
+    }
 });

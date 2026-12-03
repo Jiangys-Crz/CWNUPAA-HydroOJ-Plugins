@@ -1,0 +1,18 @@
+<div data-fragment-id="problem_lucky">
+  {% set luckyUrl = url('problem_random', query={q:qs}) if qs else url('problem_random') %}
+  {% if handler.domain._id == 'system' %}
+    {% if handler.user.hasPriv(PRIV.PRIV_USER_PROFILE) %}
+      <p><a href="{{ luckyUrl }}" class="expanded button" target="_blank" rel="noopener">
+        <span class="icon icon-feeling-lucky"></span> {{ _('Lucky') }}
+      </a></p>
+      <div class="typo supplementary"><p>按你的 Rating，从当前筛选中推荐一道你还未通过的题。未参加评级比赛时，从 Rating 1000 开始。</p></div>
+    {% else %}
+      <p><a href="{{ url('user_login', query={redirect:luckyUrl}) }}" class="expanded button">登录后试试手气</a></p>
+    {% endif %}
+  {% else %}
+    <p><a href="{{ luckyUrl }}" class="expanded button" target="_blank" rel="noopener">
+      <span class="icon icon-feeling-lucky"></span> {{ _('Lucky') }}
+    </a></p>
+    <div class="typo supplementary"><p>{{ _('Pick a problem randomly based on the current filter.') }}</p></div>
+  {% endif %}
+</div>
