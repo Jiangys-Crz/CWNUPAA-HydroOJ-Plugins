@@ -1,6 +1,6 @@
 # rating-system
 
-当前版本为 **1.6.30**，新增题库组合筛选和「试试手气」。插件为 HydroOJ 提供 `cf_like_v1_4` Rating 系统，用于选手评级、比赛榜单和题目难度。用户档案显示比赛 Rating 历史和变化，题目编辑沿用 HydroOJ 5.1 的编辑器。
+当前版本为 **1.6.31**，支持官网通过邮箱同步协会 OJ 的数字 UID。插件为 HydroOJ 提供 `cf_like_v1_4` Rating 系统，用于选手评级、比赛榜单和题目难度。用户档案显示比赛 Rating 历史和变化，题目编辑沿用 HydroOJ 5.1 的编辑器。
 
 1.6.28 更新了未报名用户的比赛导航。比赛开始后，可访问该比赛的用户可以打开比赛说明和按规则公开的排行榜。题目列表在比赛结束后向未报名用户开放，递交和管理入口仍由对应权限控制。
 
@@ -143,14 +143,15 @@ botApiKey: "在此填写随机生成的密钥，并与协会官网后台填写�
 
 - `GET https://oj.cwnupaa.com/rating-system/bot/contests`：返回 `{ "contests": [...] }`。每项包括 `id`、`title`、ISO 8601 UTC 时间 `beginAt` / `endAt` / `registrationStart` / `registrationEnd`、固定站点域名的 `url` 和布尔值 `rated`。仅查询 `system` 域中未来或进行中的公开比赛，排除作业、隐藏赛制、隐藏/私有比赛和按群组分配的比赛，按开赛时间升序最多返回 100 场。不接受任何查询参数。Hydro 原生没有报名开放时间，因而 `registrationStart` 默认为 `null`；原生规则允许未报名用户在赛完前报名，`registrationEnd` 默认为 `endAt`。若比赛文档有明确的 `registrationStart` / `registrationEnd` 或兼容字段，则返回这些时间；已经开赛的比赛不会因为报名结束而被移除。
 - `GET https://oj.cwnupaa.com/rating-system/bot/profile?email=<URL编码的邮箱>`：只接受一个最长 254 字符的有效邮箱字符串，返回 `rating`、`maxRating`、`ratedCount`、`level`、`color`、`solvedCount` 和 `difficulty: [{ label, count, percent }]`。邮箱遵循 Hydro 自身的账号匹配规则。返回值不包含邮箱、UID、角色、真实姓名、密码或提交代码。`level` / `color` 使用本插件现有段位规则。
+- `POST /rating-system/bot/bindings` 供官网每小时同步和用户主动刷新学校 OJ 绑定。使用上述密钥，通过 JSON 请求体 `{"emails":["member@example.com"]}` 提交 1–100 个邮箱。响应按输入顺序返回 `{"bindings":[{"email":"member@example.com","uid":123}]}`。匹配依据是 Hydro 真实账号的登记邮箱，忽略大小写和首尾空白，保留点号及加号标签。没有唯一匹配时 UID 为 `null`。每个密钥每分钟最多 60 批，共用现有 IP 限流。
 
-账号匹配与 `cwnupaa-external-login` 保持一致：该插件把官网邮箱保存为 Hydro `user.mail`，并通过 `UserModel._handleMailLower` 生成 `user.mailLower`。本 API 同样调用 `UserModel.getByEmail('system', email)`；Hydro 会转小写、去除邮箱本地部分的点与 `+` 后缀，并兼容 `googlemail.com`。这里只查询已经存在的账号，不会调用外部登录、创建账号或写入域用户。官网用户尚未在 OJ 创建账号时返回通用 `404 { "error": "not_found" }`，机器人可提示先访问 `https://oj.cwnupaa.com/login` 使用官网账号登录一次。
+个人 Rating 接口的账号匹配与 `cwnupaa-external-login` 保持一致：该插件把官网邮箱保存为 Hydro `user.mail`，并通过 `UserModel._handleMailLower` 生成 `user.mailLower`。本 API 同样调用 `UserModel.getByEmail('system', email)`；Hydro 会转小写、去除邮箱本地部分的点与 `+` 后缀，并兼容 `googlemail.com`。这里只查询已经存在的账号，不会调用外部登录、创建账号或写入域用户。官网用户尚未在 OJ 创建账号时返回通用 `404 { "error": "not_found" }`，机器人可提示先访问 `https://oj.cwnupaa.com/login` 使用官网账号登录一次。
 
 `ratedCount` 从 `system` 域**已经生效且有效的个人 Rating 结算记录**按比赛去重计算，并核验对应比赛已成功结算及个人计分次数递增。打星、无有效参赛资格、不计 Rating、未结算、人数不足、被取代和待提交的结算不会计入。优先用最后一次有效结算快照显示当前与最高 Rating，避免单机数据库恢复期间读到尚未生效的中间状态。
 
 解题统计只使用 `system` 域中该用户当前仍为 AC 的记录，按本域现存题目去重；同一题重复 AC 只计一次，不混入其他域、其他用户、预测试、生成数据、Hack 或取消成绩记录。隐藏题仅计汇总数量，不返回题号或内容。难度使用本站自动 Problem Rating，分为 `800–1100`、`1200–1500`、`1600–1900`、`2000–2300`、`2400–3500` 和 `待评级`；旧难度或有效评级不足的题目归入待评级，各桶是互斥划分，`percent` 是该桶占本站总解题数的百分比（保留一位小数）。
 
-两个接口只读，固定访问 `system` 域，拒绝重复/额外/对象形式参数，不把用户输入拼接为数据库操作或正则。数据库聚合设置 5 秒时限，接口使用数据库原子计数限流：每个 IP 每分钟 90 次（包含认证失败），同一密钥每分钟最多 60 次个人查询、180 次比赛查询。限流记录通过 TTL 自动清理，多进程共享限额。`rating_bot_solved` 索引用于加速用户 AC 统计。返回值设置 `Cache-Control: no-store`。
+以上接口只读，固定访问 `system` 域，拒绝重复/额外/对象形式参数，不把用户输入拼接为数据库操作或正则。数据库聚合设置 5 秒时限，接口使用数据库原子计数限流：每个 IP 每分钟 90 次（包含认证失败），同一密钥每分钟最多 60 次个人查询、180 次比赛查询。限流记录通过 TTL 自动清理，多进程共享限额。`rating_bot_solved` 索引用于加速用户 AC 统计。返回值设置 `Cache-Control: no-store`。
 
 HTTP 状态：`200` 成功，`400` 参数错误，`401` 密钥错误，`404` 无匹配信息或当前请求域不支持，`429` 请求过多（`Retry-After: 60`），`503` 接口未启用、配置不可用或暂时无法查询。错误只返回通用 `error` 代码，不回显邮箱、私有用户资料、密钥或数据库错误。
 

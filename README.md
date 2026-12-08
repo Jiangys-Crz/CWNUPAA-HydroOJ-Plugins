@@ -20,7 +20,7 @@
 | [题库创建](plugins/problem-authoring/README.md) | 1.0.0 | 引导式客观题和编程题创建 |
 | [题目重复检测](plugins/problem-duplicate-check/README.md) | 1.0.1 | 检测当前域相似题面，支持复核和恢复 |
 | [题面 LaTeX 转图片](plugins/problem-latex-image/README.md) | 1.0.0 | 向旧版浏览器提供 PNG 公式 |
-| [Rating 系统](plugins/rating-system/README.md) | 1.6.30 | 管理选手 Rating、题目评级、题库筛选和比赛榜单 |
+| [Rating 系统](plugins/rating-system/README.md) | 1.6.31 | 管理选手 Rating、题目评级、题库筛选和比赛榜单 |
 | [重置用户密码](plugins/reset-user-password/README.md) | 1.0.0 | 用管理脚本重置指定 UID 的密码 |
 | [成绩可见性](plugins/score-visibility/README.md) | 1.0.0 | 控制比赛和作业的成绩可见性 |
 

@@ -153,15 +153,16 @@ test('read-only API isolates database records, counts only committed Rated parti
         const context = { Route: (_name: string, route: string, HandlerClass: any) => routes.set(route, HandlerClass),
             inject: (_services: string[], callback: Function) => callback() };
         await installBotApi(context, models, { botApiEnabled: true, botApiKey: key });
-        const invoke = async (route: string, querystring = '', headers: any = {}, domainId = 'system') => {
+        const invoke = async (route: string, querystring = '', headers: any = {}, domainId = 'system', body?: any) => {
             const HandlerClass = routes.get(`/rating-system/bot/${route}`);
             const handler = new HandlerClass();
             const responseHeaders: any = {};
             Object.assign(handler, { domain: { _id: domainId },
-                request: { ip: '127.0.0.1', headers, querystring },
+                request: { ip: '127.0.0.1', headers, querystring, body },
                 // Even an administrator's session does not replace the dedicated key.
                 user: { hasPriv: () => true }, response: { addHeader: (name: string, value: string) => { responseHeaders[name] = value; } } });
-            await handler.get();
+            if (route === 'bindings') await handler.post();
+            else await handler.get();
             return { ...handler.response, headers: responseHeaders, noCheckPermView: handler.noCheckPermView };
         };
         const authorized = { 'x-api-key': key };
@@ -175,6 +176,28 @@ test('read-only API isolates database records, counts only committed Rated parti
         assert.equal((await invoke('profile', `email=${'x'.repeat(2048)}`, authorized)).status, 400);
         assert.equal((await invoke('profile', 'email=unknown%40example.com', authorized)).body.error, 'not_found');
         assert.equal((await invoke('contests', '', authorized, 'other')).status, 404);
+        const realUsers = database.collection<any>('user');
+        await realUsers.insertMany([
+            { _id: 21, mail: ' Member.One+team@Example.com ', mailLower: 'memberone@example.com' },
+            { _id: 22, mail: 'duplicate@example.com' }, { _id: 23, mail: ' DUPLICATE@example.com ' },
+            { _id: -1, mail: 'builtin@example.com' }, { _id: 25, mail: '\u3000MÜLler@example.com\ufeff' },
+            { _id: 26, mail: ['absent@example.com'] },
+        ]);
+        await database.collection<any>('vuser').insertOne({ _id: 24, mail: 'virtual@example.com' });
+        const emails = ['member.one+team@example.com', 'memberone@example.com', ' Member.One+Team@Example.COM ',
+            'duplicate@example.com', 'builtin@example.com', 'virtual@example.com', 'absent@example.com', 'müller@example.com', 'muller@example.com'];
+        const lookup = (body: any, headers = authorized) => invoke('bindings', '', headers, 'system', body);
+        assert.equal((await invoke('bindings', '', {}, 'system', { emails })).status, 401);
+        assert.equal((await invoke('bindings', 'extra=x', authorized, 'system', { emails })).status, 400);
+        for (const invalid of [null, {}, { emails: [] }, { emails: [null] }, { emails: [' '] },
+            { emails: [emails[0]], extra: true }, { emails: Array(101).fill(emails[0]) }]) {
+            assert.equal((await lookup(invalid)).status, 400);
+        }
+        const bound = await lookup({ emails });
+        assert.equal(bound.status, 200);
+        assert.deepEqual(bound.body, { bindings: emails.map((email, index) => ({ email, uid: [21, null, 21, null, null, null, null, 25, null][index] })) });
+        assert.equal((await lookup({ emails: Array(100).fill(emails[0]) })).body.bindings.length, 100);
+        assert.equal(bound.headers['Cache-Control'], 'no-store');
         const ok = await invoke('profile', 'email=member%40example.com', authorized);
         assert.equal(ok.status, 200);
         assert.equal(ok.body.ratedCount, 2);

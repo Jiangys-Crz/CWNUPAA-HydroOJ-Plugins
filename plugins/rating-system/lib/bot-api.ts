@@ -6,6 +6,8 @@ const DOMAIN = 'system';
 const OJ_ORIGIN = 'https://oj.cwnupaa.com';
 const QUERY_TIMEOUT_MS = 5000;
 const RATE_WINDOW_MS = 60000;
+// Use the same whitespace as String.trim() when matching stored email addresses.
+const EMAIL_TRIM_CHARS = ' \t\n\v\f\r\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
 const difficultyBuckets = [
     { label: '800–1100', min: 800, max: 1200 },
     { label: '1200–1500', min: 1200, max: 1600 },
@@ -114,6 +116,24 @@ export function createBotApi(models: any) {
         return { contests: docs.map((doc: any) => publicBotContest(doc, ContestModel.RULES, now)).filter(Boolean) };
     }
 
+    async function bindings(emails: string[]) {
+        const requested = new Set(emails.map((email) => email.trim().toLowerCase()));
+        const matched = new Map<string, number | null>();
+        // Query original mail, including old accounts without a mailLower index entry.
+        // The collation narrows candidates in Mongo; JS verifies exact spelling apart from case.
+        const users = db.collection('user').aggregate([
+            { $match: { _id: { $gt: 0 }, $expr: { $eq: [{ $type: '$mail' }, 'string'] } } },
+            { $project: { email: { $trim: { input: '$mail', chars: EMAIL_TRIM_CHARS } } } },
+            { $match: { email: { $in: [...requested] } } },
+        ], { collation: { locale: 'en', strength: 1 }, maxTimeMS: QUERY_TIMEOUT_MS });
+        for await (const user of users) {
+            if (!Number.isSafeInteger(user._id)) continue;
+            const email = user.email.toLowerCase();
+            if (requested.has(email)) matched.set(email, matched.has(email) ? null : user._id);
+        }
+        return { bindings: emails.map((email) => ({ email, uid: matched.get(email.trim().toLowerCase()) ?? null })) };
+    }
+
     async function profile(email: string) {
         // Never pass arrays, objects, regular expressions or arbitrary query operators to a model.
         if (!validBotEmail(email)) return null;
@@ -161,7 +181,7 @@ export function createBotApi(models: any) {
             level: visual.ratingLevel, color: visual.ratingColor, ...difficultyDistribution(solved),
         };
     }
-    return { limit, contests, profile };
+    return { limit, contests, profile, bindings };
 }
 
 function json(handler: any, status: number, body: any) {
@@ -189,7 +209,7 @@ export async function installBotApi(ctx: any, models: any, config: BotApiConfig 
         // cannot view the Hydro site. Session privileges never bypass it.
         noCheckPermView = true;
 
-        async run(kind: 'contests' | 'profile') {
+        async run(kind: 'contests' | 'profile' | 'bindings') {
             try {
                 if (this.domain?._id !== DOMAIN) return json(this, 404, { error: 'not_found' });
                 if (config.botApiEnabled !== true || !validBotApiKey(config.botApiKey)) {
@@ -213,9 +233,19 @@ export async function installBotApi(ctx: any, models: any, config: BotApiConfig 
                     || (kind === 'profile' && !validBotEmail(params.get('email')))) {
                     return json(this, 400, { error: 'invalid_request' });
                 }
-                if (!await service.limit(kind, config.botApiKey!, kind === 'profile' ? 60 : 180)) {
+                if (!await service.limit(kind, config.botApiKey!, kind === 'contests' ? 180 : 60)) {
                     this.response.addHeader('Retry-After', '60');
                     return json(this, 429, { error: 'rate_limited' });
+                }
+                if (kind === 'bindings') {
+                    const input = this.request.body;
+                    if (!input || Object.keys(input).length !== 1 || !Array.isArray(input.emails)
+                        || input.emails.length === 0 || input.emails.length > 100
+                        || !input.emails.every((email: unknown) => typeof email === 'string'
+                            && email.trim().length > 0 && email.length <= 254 && !/[\x00-\x1f\x7f]/.test(email))) {
+                        return json(this, 400, { error: 'invalid_request' });
+                    }
+                    return json(this, 200, await service.bindings(input.emails));
                 }
                 const body = kind === 'contests' ? await service.contests() : await service.profile(params.get('email')!);
                 return body ? json(this, 200, body) : json(this, 404, { error: 'not_found' });
@@ -227,6 +257,8 @@ export async function installBotApi(ctx: any, models: any, config: BotApiConfig 
     }
     class BotContestsHandler extends BotApiHandler { async get() { return this.run('contests'); } }
     class BotProfileHandler extends BotApiHandler { async get() { return this.run('profile'); } }
+    class BotBindingsHandler extends BotApiHandler { async post() { return this.run('bindings'); } }
+    ctx.Route('rating_system_bot_bindings', '/rating-system/bot/bindings', BotBindingsHandler);
     ctx.Route('rating_system_bot_contests', '/rating-system/bot/contests', BotContestsHandler);
     ctx.Route('rating_system_bot_profile', '/rating-system/bot/profile', BotProfileHandler);
 }
